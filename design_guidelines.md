@@ -1,16 +1,33 @@
-# Design Guidelines: LinkedIn Sales Navigator Follower Tool
+# Design Guidelines: Competitor Follower Scraper
 
 ## Design Approach
 
-**Selected Approach**: Modern SaaS Design System inspired by Linear, Vercel, and enterprise productivity tools
+**Selected Approach**: Dark, minimal SaaS design inspired by Mudita Studios Innovation Lab
 
-**Justification**: This is a utility-focused, data-intensive application for sales professionals. The design must prioritize clarity, efficiency, and professional credibility while handling complex data tables and filtering interfaces.
+**Justification**: A professional, dark-themed interface that emphasizes data clarity and modern aesthetics. The design prioritizes readability, clean typography, and efficient data display.
 
 **Core Principles**:
-- Clarity over decoration
-- Information hierarchy through typography and spacing
-- Efficient data display
-- Professional, trustworthy aesthetic
+- Dark theme as default for professional appearance
+- Bold, clear typography for hierarchy
+- Minimal visual noise - let the data speak
+- Purple accent color for actions and highlights
+
+## Color Palette
+
+**Background Colors**:
+- Primary background: Near-black (240 10% 4%)
+- Card/elevated surfaces: Slightly lighter (240 10% 6%)
+- Muted backgrounds: (240 6% 12%)
+
+**Accent Colors**:
+- Primary: Purple (262 83% 58%)
+- Success: Green-400 for connected states
+- Warning: Amber-400 for setup notices
+- Error: Red for destructive actions
+
+**Text Colors**:
+- Primary text: Near-white (0 0% 95%)
+- Muted/secondary text: Gray (240 5% 55%)
 
 ## Typography System
 
@@ -19,141 +36,75 @@
 - Monospace: JetBrains Mono (400, 500) for data/IDs
 
 **Hierarchy**:
-- Page Title (h1): text-3xl font-bold (30px)
-- Section Headers (h2): text-xl font-semibold (20px)
-- Subsections (h3): text-lg font-medium (18px)
-- Body Text: text-base (16px) regular
-- Small Labels: text-sm (14px) medium
-- Micro Text: text-xs (12px) regular
-- Data Tables: text-sm (14px) for optimal density
+- Hero Title (h1): text-4xl md:text-5xl font-bold tracking-tight
+- Section Headers (h2): text-xl font-semibold
+- Body Text: text-base (16px)
+- Small Labels: text-sm (14px)
+- Micro Text: text-xs (12px)
 
 ## Layout System
 
 **Spacing Primitives**: Use Tailwind units of 2, 4, 6, and 8 consistently
-- Micro spacing: gap-2, p-2 (8px)
-- Standard spacing: gap-4, p-4, mb-4 (16px)
-- Section spacing: p-6, mb-6 (24px)
-- Large spacing: p-8, py-8 (32px)
+- Micro spacing: gap-2 (8px)
+- Standard spacing: gap-4, p-4 (16px)
+- Section spacing: p-6, py-8 (24-32px)
+- Hero spacing: py-12 md:py-16 (48-64px)
 
 **Container Strategy**:
-- Max width: max-w-7xl mx-auto
-- Page padding: p-6 on all sides
-- Card padding: p-6 for main content, p-4 for compact areas
+- Max width: max-w-6xl mx-auto
+- Page padding: px-4 md:px-6
+- Full-bleed hero section with border-b separator
 
-## Component Library
+## Component Patterns
 
-### Core Structure
-**Header Card**:
-- White background with rounded-xl, shadow-lg
-- Two-row layout: Top row with icon, title, and actions; Bottom row for status/alerts
-- Icon size: 32px with brand color
-- Status badges: Inline flex with icon (18px) + text
+### Hero Section
+- Full-width with border-b border-border
+- Large title with subtle tracking-tight
+- Muted description text
+- Status badge in top area
 
-**Status Indicators**:
-- Connected state: Green-100 background, green-700 text
-- Disconnected/Mock: Gray-100 background, gray-600 text
-- Warning banners: Blue-50 background with blue-600 icon, border-blue-200
-- Error alerts: Red-50 background with red-800 text
-- All use rounded-lg with consistent padding (p-3 to p-4)
+### Cards & Panels
+- rounded-lg border border-border bg-card
+- Consistent p-6 padding
+- No heavy shadows - rely on border contrast
 
-### Forms & Inputs
-**Input Fields**:
-- Full-width with px-4 py-2
-- Border: border-gray-300 with rounded-lg
-- Focus state: ring-2 ring-blue-500, border-transparent
-- Label spacing: mb-2 above inputs
+### Tables
+- Clean header with bg-muted/50
+- Subtle hover states on rows
+- Badge-based status indicators
+- Action buttons aligned right
 
-**Search Bar**:
-- Prominent positioning with icon prefix
-- Larger touch target: py-3 px-4
-- Integrated search button or icon
+### Buttons
+- Primary: Purple background for main actions
+- Outline: For secondary actions (filters, export)
+- Ghost: For tertiary actions (settings, close)
 
-**Buttons**:
-- Primary: Blue-600 background, white text, px-6 py-3, rounded-lg
-- Icon + text with gap-2
-- Disabled: Gray-400 background, cursor-not-allowed
-- Font weight: font-medium
+### Badges
+- Default: Purple for active/1st degree
+- Secondary: Gray for 2nd degree
+- Outline: For 3rd degree and metadata
 
-### Data Display
-**Table Layout**:
-- White background card with rounded-xl shadow
-- Header: Gray-50 background with font-semibold text-sm
-- Rows: Border-b border-gray-200, hover:bg-gray-50
-- Cell padding: px-4 py-3
-- Sticky header for scrollable tables
-- Alternating row treatment for better scannability
-
-**Filter Panel**:
-- Collapsible section with subtle background (gray-50)
-- Grid layout: grid-cols-2 gap-4 for filter inputs
-- Filter chips for active filters with x-close button
-- Results count prominently displayed
-
-**Data Cards** (for responsive mobile view):
-- Stack vertically on mobile
-- Each card: border rounded-lg p-4 mb-3
-- Key-value pairs with label/value visual distinction
-
-### Navigation & Actions
-**Action Bar**:
-- Flex layout with justify-between
-- Left: Primary actions (search, filters)
-- Right: Secondary actions (export, settings)
-- Consistent height with items-center
-
-**Export Button**:
-- Secondary style with outline or ghost treatment
-- Download icon (20px) + text
-- Positioned in top-right action area
-
-### Overlays & Panels
-**Settings Panel**:
-- Slides in or appears as card below header
-- Form grid: grid-cols-2 gap-4 for OAuth fields
-- Warning boxes with colored backgrounds for setup instructions
-- Clear visual separation with mb-6 between panel sections
-
-**Connection Status**:
-- Inline alerts with icon + message
-- Dismissible or auto-hide after timeout
-- Positioned below header for visibility
-
-## Visual Elements
-
-**Icons**: Use Lucide React (already imported)
-- Consistent 20-24px sizing
-- Match text color or use brand accent
-- Always pair with text labels for clarity
-
-**Badges & Pills**:
-- Connection degree: Small rounded-full pills with subtle backgrounds
-- Industry tags: Inline-flex with px-2.5 py-0.5
-- Font-medium at text-xs
-
-**Shadows**:
-- Cards: shadow-lg for primary containers
-- Dropdowns/overlays: shadow-xl for elevation
-- Subtle: shadow-sm for nested elements
-
-**Images**: None required - this is a pure data application
+### Inputs
+- h-12 for primary search input
+- Standard height for filter inputs
+- Icon prefix for search with pl-12
 
 ## Responsive Behavior
 
 **Breakpoints**:
-- Mobile (base): Single column, stacked cards
-- Tablet (md:): 2-column filter grid, maintain table
-- Desktop (lg:): Full table layout, multi-column filters
+- Mobile (base): Single column, stacked layout
+- Desktop (md:): Full table layout, multi-column filters
 
 **Mobile Optimizations**:
-- Convert table to cards below md: breakpoint
-- Stack filter controls vertically
-- Full-width buttons
-- Larger touch targets (min-h-12)
+- Convert table to cards
+- Stack filter controls
+- Full-width buttons with flex-wrap
+- Larger touch targets
 
 ## Accessibility
 
 - All form inputs have associated labels
-- Status messages use semantic colors with icons
-- Focus indicators on all interactive elements
+- Status messages use semantic colors
+- Focus indicators on interactive elements
 - ARIA labels for icon-only buttons
-- Keyboard navigation for table rows
+- Keyboard navigation support

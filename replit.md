@@ -1,10 +1,10 @@
-# Sales Navigator Follower Tool
+# Competitor Follower Scraper
 
 ## Overview
-A single-page application for extracting and analyzing company follower lists from LinkedIn Sales Navigator. Currently uses mock data for demonstration purposes with the ability to connect to real LinkedIn Sales Navigator API.
+A single-page application for extracting and analyzing competitor follower lists from LinkedIn Sales Navigator. Features a dark, minimal design inspired by modern SaaS applications. Currently uses mock data for demonstration purposes with the ability to connect to real LinkedIn Sales Navigator API.
 
 ## Features
-- Search company followers by company name
+- Search competitor followers by company name
 - Filter followers by job title, location, industry, and connection degree
 - Export filtered results to CSV
 - Mock LinkedIn Sales Navigator connection flow

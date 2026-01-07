@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Search, Download, Filter, Users, Building2, MapPin, Briefcase, Settings, AlertCircle, CheckCircle, Link2, X, ExternalLink } from "lucide-react";
+import { Search, Download, Filter, Users, Building2, MapPin, Briefcase, Settings, AlertCircle, CheckCircle, Link2, X, ExternalLink, Target } from "lucide-react";
 import { SiLinkedin } from "react-icons/si";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +17,7 @@ import type { Follower, FollowerFilters, ConnectionCredentials } from "@shared/s
 function FollowerCard({ follower }: { follower: Follower }) {
   return (
     <div
-      className="p-4 rounded-md border space-y-3"
+      className="p-4 rounded-md border border-border bg-card space-y-3"
       data-testid={`mobile-card-follower-${follower.id}`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -241,42 +240,40 @@ export default function Home() {
   ].filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6" data-testid="page-home">
-      <div className="max-w-7xl mx-auto space-y-4 md:space-y-6">
-        {/* Header Card */}
-        <Card data-testid="card-header">
-          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 pb-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10" data-testid="icon-container-users">
-                  <Users className="h-6 w-6 text-primary" />
+    <div className="min-h-screen bg-background" data-testid="page-home">
+      {/* Hero Section */}
+      <div className="border-b border-border">
+        <div className="max-w-6xl mx-auto px-4 md:px-6 py-12 md:py-16">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3" data-testid="container-logo">
+                <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 border border-primary/20">
+                  <Target className="h-6 w-6 text-primary" />
                 </div>
-                <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Sales Navigator Follower Tool</h1>
+                <Badge variant="secondary" className="text-xs" data-testid="badge-connection-status">
+                  {isConnected ? (
+                    <>
+                      <CheckCircle className="h-3 w-3 mr-1" />
+                      Connected
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      Mock Mode
+                    </>
+                  )}
+                </Badge>
               </div>
-              <p className="text-muted-foreground text-sm ml-0 md:ml-[52px]" data-testid="text-page-description">
-                Extract and analyze company follower lists from LinkedIn Sales Navigator
+              <h1 className="text-4xl md:text-5xl font-bold tracking-tight" data-testid="text-page-title">
+                Competitor Follower Scraper
+              </h1>
+              <p className="text-lg text-muted-foreground max-w-xl" data-testid="text-page-description">
+                Extract and analyze competitor follower lists from LinkedIn Sales Navigator. Identify leads, discover patterns, and export data.
               </p>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge
-                variant={isConnected ? "default" : "secondary"}
-                className="gap-1.5"
-                data-testid="badge-connection-status"
-              >
-                {isConnected ? (
-                  <>
-                    <CheckCircle className="h-3.5 w-3.5" />
-                    Connected
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle className="h-3.5 w-3.5" />
-                    Mock Mode
-                  </>
-                )}
-              </Badge>
+            <div className="flex items-center gap-2">
               <Button
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 onClick={() => setShowSettings(!showSettings)}
                 data-testid="button-settings"
@@ -285,264 +282,261 @@ export default function Home() {
                 <Settings className="h-5 w-5" />
               </Button>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="space-y-4">
-            {/* Connection Status Message */}
-            {connectionStatus && (
-              <div
-                className={`flex items-center gap-2 p-3 rounded-md text-sm ${
-                  connectionStatus.type === "success"
-                    ? "bg-green-500/10 text-green-700 dark:text-green-400"
-                    : "bg-destructive/10 text-destructive"
-                }`}
-                data-testid="alert-connection-status"
-              >
-                {connectionStatus.type === "success" ? (
-                  <CheckCircle className="h-4 w-4 flex-shrink-0" data-testid="icon-status-success" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 flex-shrink-0" data-testid="icon-status-error" />
-                )}
-                <span data-testid="text-connection-message">{connectionStatus.message}</span>
-              </div>
-            )}
+          {/* Connection Status Message */}
+          {connectionStatus && (
+            <div
+              className={`flex items-center gap-2 p-3 rounded-md text-sm mt-6 ${
+                connectionStatus.type === "success"
+                  ? "bg-green-500/10 text-green-400 border border-green-500/20"
+                  : "bg-destructive/10 text-destructive border border-destructive/20"
+              }`}
+              data-testid="alert-connection-status"
+            >
+              {connectionStatus.type === "success" ? (
+                <CheckCircle className="h-4 w-4 flex-shrink-0" data-testid="icon-status-success" />
+              ) : (
+                <AlertCircle className="h-4 w-4 flex-shrink-0" data-testid="icon-status-error" />
+              )}
+              <span data-testid="text-connection-message">{connectionStatus.message}</span>
+            </div>
+          )}
+        </div>
+      </div>
 
-            {/* Mock Mode Banner */}
-            {!isConnected && (
-              <div className="flex items-start gap-3 p-4 rounded-md bg-primary/5 border border-primary/20" data-testid="banner-mock-mode">
-                <AlertCircle className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" data-testid="icon-mock-mode" />
-                <div className="space-y-1" data-testid="container-mock-mode-text">
-                  <p className="text-sm font-medium" data-testid="text-mock-title">Currently using mock data</p>
-                  <p className="text-sm text-muted-foreground" data-testid="text-mock-description">
-                    Connect your LinkedIn Sales Navigator account to access real follower data.
-                    Click the settings icon to configure your connection.
-                  </p>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
+      <div className="max-w-6xl mx-auto px-4 md:px-6 py-8 space-y-8">
         {/* Settings Panel */}
         {showSettings && (
-          <Card data-testid="panel-settings">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-4">
-              <div className="flex items-center gap-2">
+          <div className="rounded-lg border border-border bg-card p-6" data-testid="panel-settings">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2 mb-6">
+              <div className="flex items-center gap-3">
                 <SiLinkedin className="h-6 w-6 text-[#0A66C2]" data-testid="icon-linkedin" />
-                <h2 className="text-lg md:text-xl font-semibold" data-testid="text-settings-title">LinkedIn Sales Navigator Connection</h2>
+                <h2 className="text-xl font-semibold" data-testid="text-settings-title">LinkedIn Sales Navigator Connection</h2>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setShowSettings(false)} data-testid="button-close-settings">
                 <X className="h-4 w-4" />
               </Button>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {!isConnected ? (
-                <>
+            </div>
+            
+            {!isConnected ? (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="apiKey" data-testid="label-api-key">API Key / Access Token</Label>
+                  <Input
+                    id="apiKey"
+                    type="password"
+                    placeholder="Enter your Sales Navigator API key"
+                    value={credentials.apiKey}
+                    onChange={(e) => setCredentials({ ...credentials, apiKey: e.target.value })}
+                    data-testid="input-api-key"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="apiKey" data-testid="label-api-key">API Key / Access Token</Label>
+                    <Label htmlFor="clientId" data-testid="label-client-id">Client ID (Optional)</Label>
                     <Input
-                      id="apiKey"
-                      type="password"
-                      placeholder="Enter your Sales Navigator API key"
-                      value={credentials.apiKey}
-                      onChange={(e) => setCredentials({ ...credentials, apiKey: e.target.value })}
-                      data-testid="input-api-key"
+                      id="clientId"
+                      placeholder="OAuth Client ID"
+                      value={credentials.clientId || ""}
+                      onChange={(e) => setCredentials({ ...credentials, clientId: e.target.value })}
+                      data-testid="input-client-id"
                     />
                   </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="clientId" data-testid="label-client-id">Client ID (Optional)</Label>
-                      <Input
-                        id="clientId"
-                        placeholder="OAuth Client ID"
-                        value={credentials.clientId || ""}
-                        onChange={(e) => setCredentials({ ...credentials, clientId: e.target.value })}
-                        data-testid="input-client-id"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="clientSecret" data-testid="label-client-secret">Client Secret (Optional)</Label>
-                      <Input
-                        id="clientSecret"
-                        type="password"
-                        placeholder="OAuth Client Secret"
-                        value={credentials.clientSecret || ""}
-                        onChange={(e) => setCredentials({ ...credentials, clientSecret: e.target.value })}
-                        data-testid="input-client-secret"
-                      />
-                    </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="clientSecret" data-testid="label-client-secret">Client Secret (Optional)</Label>
+                    <Input
+                      id="clientSecret"
+                      type="password"
+                      placeholder="OAuth Client Secret"
+                      value={credentials.clientSecret || ""}
+                      onChange={(e) => setCredentials({ ...credentials, clientSecret: e.target.value })}
+                      data-testid="input-client-secret"
+                    />
                   </div>
-
-                  <div className="p-4 rounded-md bg-amber-500/10 border border-amber-500/20" data-testid="banner-setup-required">
-                    <p className="text-sm font-medium text-amber-700 dark:text-amber-400" data-testid="text-setup-title">Setup Required:</p>
-                    <ul className="text-sm text-muted-foreground mt-2 ml-4 list-disc space-y-1" data-testid="list-setup-requirements">
-                      <li data-testid="item-requirement-1">An active LinkedIn Sales Navigator subscription</li>
-                      <li data-testid="item-requirement-2">API access through LinkedIn's developer program</li>
-                      <li data-testid="item-requirement-3">OAuth credentials or API tokens</li>
-                    </ul>
-                  </div>
-
-                  <Button
-                    className="w-full gap-2"
-                    onClick={handleConnect}
-                    disabled={!credentials.apiKey || connectMutation.isPending}
-                    data-testid="button-connect"
-                  >
-                    <Link2 className="h-4 w-4" />
-                    {connectMutation.isPending ? "Connecting..." : "Connect to Sales Navigator"}
-                  </Button>
-                </>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-4 rounded-md bg-green-500/10 border border-green-500/20" data-testid="banner-connected">
-                    <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" data-testid="icon-connected" />
-                    <div data-testid="container-connected-text">
-                      <p className="font-medium text-green-700 dark:text-green-400" data-testid="text-connected-title">Connected to LinkedIn Sales Navigator</p>
-                      <p className="text-sm text-muted-foreground" data-testid="text-connected-description">You can now search for real follower data.</p>
-                    </div>
-                  </div>
-                  <Button variant="destructive" className="w-full" onClick={handleDisconnect} data-testid="button-disconnect">
-                    Disconnect
-                  </Button>
                 </div>
-              )}
-            </CardContent>
-          </Card>
+
+                <div className="p-4 rounded-md bg-amber-500/10 border border-amber-500/20" data-testid="banner-setup-required">
+                  <p className="text-sm font-medium text-amber-400" data-testid="text-setup-title">Setup Required:</p>
+                  <ul className="text-sm text-muted-foreground mt-2 ml-4 list-disc space-y-1" data-testid="list-setup-requirements">
+                    <li data-testid="item-requirement-1">An active LinkedIn Sales Navigator subscription</li>
+                    <li data-testid="item-requirement-2">API access through LinkedIn's developer program</li>
+                    <li data-testid="item-requirement-3">OAuth credentials or API tokens</li>
+                  </ul>
+                </div>
+
+                <Button
+                  className="w-full gap-2"
+                  onClick={handleConnect}
+                  disabled={!credentials.apiKey || connectMutation.isPending}
+                  data-testid="button-connect"
+                >
+                  <Link2 className="h-4 w-4" />
+                  {connectMutation.isPending ? "Connecting..." : "Connect to Sales Navigator"}
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 p-4 rounded-md bg-green-500/10 border border-green-500/20" data-testid="banner-connected">
+                  <CheckCircle className="h-5 w-5 text-green-400" data-testid="icon-connected" />
+                  <div data-testid="container-connected-text">
+                    <p className="font-medium text-green-400" data-testid="text-connected-title">Connected to LinkedIn Sales Navigator</p>
+                    <p className="text-sm text-muted-foreground" data-testid="text-connected-description">You can now search for real follower data.</p>
+                  </div>
+                </div>
+                <Button variant="destructive" className="w-full" onClick={handleDisconnect} data-testid="button-disconnect">
+                  Disconnect
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Mock Mode Banner */}
+        {!isConnected && !showSettings && (
+          <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/5 border border-primary/20" data-testid="banner-mock-mode">
+            <AlertCircle className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" data-testid="icon-mock-mode" />
+            <div className="space-y-1" data-testid="container-mock-mode-text">
+              <p className="text-sm font-medium" data-testid="text-mock-title">Currently using mock data</p>
+              <p className="text-sm text-muted-foreground" data-testid="text-mock-description">
+                Connect your LinkedIn Sales Navigator account to access real follower data.
+                Click the settings icon to configure your connection.
+              </p>
+            </div>
+          </div>
         )}
 
         {/* Search & Filters */}
-        <Card data-testid="card-search">
-          <CardContent className="pt-6 space-y-4">
-            {/* Search Bar */}
-            <div className="flex flex-col gap-3">
-              <div className="relative flex-1" data-testid="container-search-input">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" data-testid="icon-search" />
-                <Input
-                  type="search"
-                  placeholder="Enter company name to search followers..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                  className="pl-10"
-                  data-testid="input-search"
-                />
-              </div>
-              <div className="flex flex-wrap gap-2" data-testid="container-search-actions">
-                <Button onClick={handleSearch} disabled={searchMutation.isPending} className="flex-1 sm:flex-none" data-testid="button-search">
-                  {searchMutation.isPending ? "Searching..." : "Search"}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="gap-2 flex-1 sm:flex-none"
-                  onClick={() => setShowFilters(!showFilters)}
-                  data-testid="button-toggle-filters"
-                >
-                  <Filter className="h-4 w-4" />
-                  Filters
-                  {activeFiltersCount > 0 && (
-                    <Badge variant="secondary" className="ml-1" data-testid="badge-filter-count">
-                      {activeFiltersCount}
-                    </Badge>
-                  )}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="gap-2 flex-1 sm:flex-none"
-                  onClick={exportToCSV}
-                  disabled={filteredFollowers.length === 0}
-                  data-testid="button-export"
-                >
-                  <Download className="h-4 w-4" />
-                  <span className="sm:inline">Export CSV</span>
-                </Button>
-              </div>
+        <div className="space-y-4" data-testid="card-search">
+          {/* Search Bar */}
+          <div className="flex flex-col gap-3">
+            <div className="relative flex-1" data-testid="container-search-input">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" data-testid="icon-search" />
+              <Input
+                type="search"
+                placeholder="Enter competitor company name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                className="pl-12 h-12 text-base"
+                data-testid="input-search"
+              />
             </div>
-
-            {/* Filters Panel */}
-            <Collapsible open={showFilters} onOpenChange={setShowFilters}>
-              <CollapsibleContent className="space-y-4 pt-4" data-testid="panel-filters">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-md bg-muted/50" data-testid="container-filter-inputs">
-                  <div className="space-y-2">
-                    <Label htmlFor="filterTitle" className="text-sm flex items-center gap-2" data-testid="label-filter-title">
-                      <Briefcase className="h-3.5 w-3.5" />
-                      Job Title
-                    </Label>
-                    <Input
-                      id="filterTitle"
-                      placeholder="e.g., CEO, CFO, Manager"
-                      value={filters.title || ""}
-                      onChange={(e) => setFilters({ ...filters, title: e.target.value })}
-                      data-testid="input-filter-title"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="filterLocation" className="text-sm flex items-center gap-2" data-testid="label-filter-location">
-                      <MapPin className="h-3.5 w-3.5" />
-                      Location
-                    </Label>
-                    <Input
-                      id="filterLocation"
-                      placeholder="e.g., San Francisco, CA"
-                      value={filters.location || ""}
-                      onChange={(e) => setFilters({ ...filters, location: e.target.value })}
-                      data-testid="input-filter-location"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="filterIndustry" className="text-sm flex items-center gap-2" data-testid="label-filter-industry">
-                      <Building2 className="h-3.5 w-3.5" />
-                      Industry
-                    </Label>
-                    <Input
-                      id="filterIndustry"
-                      placeholder="e.g., Technology, Finance"
-                      value={filters.industry || ""}
-                      onChange={(e) => setFilters({ ...filters, industry: e.target.value })}
-                      data-testid="input-filter-industry"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="filterConnection" className="text-sm flex items-center gap-2" data-testid="label-filter-connection">
-                      <Users className="h-3.5 w-3.5" />
-                      Connection Degree
-                    </Label>
-                    <Select
-                      value={filters.connectionDegree || "all"}
-                      onValueChange={(value) => setFilters({ ...filters, connectionDegree: value as FollowerFilters["connectionDegree"] })}
-                    >
-                      <SelectTrigger id="filterConnection" data-testid="select-filter-connection">
-                        <SelectValue placeholder="All connections" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all" data-testid="option-connection-all">All Connections</SelectItem>
-                        <SelectItem value="1st" data-testid="option-connection-1st">1st Degree</SelectItem>
-                        <SelectItem value="2nd" data-testid="option-connection-2nd">2nd Degree</SelectItem>
-                        <SelectItem value="3rd" data-testid="option-connection-3rd">3rd Degree</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+            <div className="flex flex-wrap gap-2" data-testid="container-search-actions">
+              <Button onClick={handleSearch} disabled={searchMutation.isPending} className="flex-1 sm:flex-none h-10" data-testid="button-search">
+                {searchMutation.isPending ? "Searching..." : "Search Followers"}
+              </Button>
+              <Button
+                variant="outline"
+                className="gap-2 flex-1 sm:flex-none"
+                onClick={() => setShowFilters(!showFilters)}
+                data-testid="button-toggle-filters"
+              >
+                <Filter className="h-4 w-4" />
+                Filters
                 {activeFiltersCount > 0 && (
-                  <div className="flex items-center justify-between flex-wrap gap-2" data-testid="container-filter-actions">
-                    <p className="text-sm text-muted-foreground" data-testid="text-filters-applied">
-                      {activeFiltersCount} filter{activeFiltersCount > 1 ? "s" : ""} applied
-                    </p>
-                    <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="button-clear-filters">
-                      Clear all filters
-                    </Button>
-                  </div>
+                  <Badge variant="secondary" className="ml-1" data-testid="badge-filter-count">
+                    {activeFiltersCount}
+                  </Badge>
                 )}
-              </CollapsibleContent>
-            </Collapsible>
-          </CardContent>
-        </Card>
+              </Button>
+              <Button
+                variant="outline"
+                className="gap-2 flex-1 sm:flex-none"
+                onClick={exportToCSV}
+                disabled={filteredFollowers.length === 0}
+                data-testid="button-export"
+              >
+                <Download className="h-4 w-4" />
+                Export CSV
+              </Button>
+            </div>
+          </div>
+
+          {/* Filters Panel */}
+          <Collapsible open={showFilters} onOpenChange={setShowFilters}>
+            <CollapsibleContent className="space-y-4 pt-4" data-testid="panel-filters">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-lg bg-card border border-border" data-testid="container-filter-inputs">
+                <div className="space-y-2">
+                  <Label htmlFor="filterTitle" className="text-sm flex items-center gap-2" data-testid="label-filter-title">
+                    <Briefcase className="h-3.5 w-3.5" />
+                    Job Title
+                  </Label>
+                  <Input
+                    id="filterTitle"
+                    placeholder="e.g., CEO, CFO, Manager"
+                    value={filters.title || ""}
+                    onChange={(e) => setFilters({ ...filters, title: e.target.value })}
+                    data-testid="input-filter-title"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="filterLocation" className="text-sm flex items-center gap-2" data-testid="label-filter-location">
+                    <MapPin className="h-3.5 w-3.5" />
+                    Location
+                  </Label>
+                  <Input
+                    id="filterLocation"
+                    placeholder="e.g., San Francisco, CA"
+                    value={filters.location || ""}
+                    onChange={(e) => setFilters({ ...filters, location: e.target.value })}
+                    data-testid="input-filter-location"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="filterIndustry" className="text-sm flex items-center gap-2" data-testid="label-filter-industry">
+                    <Building2 className="h-3.5 w-3.5" />
+                    Industry
+                  </Label>
+                  <Input
+                    id="filterIndustry"
+                    placeholder="e.g., Technology, Finance"
+                    value={filters.industry || ""}
+                    onChange={(e) => setFilters({ ...filters, industry: e.target.value })}
+                    data-testid="input-filter-industry"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="filterConnection" className="text-sm flex items-center gap-2" data-testid="label-filter-connection">
+                    <Users className="h-3.5 w-3.5" />
+                    Connection Degree
+                  </Label>
+                  <Select
+                    value={filters.connectionDegree || "all"}
+                    onValueChange={(value) => setFilters({ ...filters, connectionDegree: value as FollowerFilters["connectionDegree"] })}
+                  >
+                    <SelectTrigger id="filterConnection" data-testid="select-filter-connection">
+                      <SelectValue placeholder="All connections" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" data-testid="option-connection-all">All Connections</SelectItem>
+                      <SelectItem value="1st" data-testid="option-connection-1st">1st Degree</SelectItem>
+                      <SelectItem value="2nd" data-testid="option-connection-2nd">2nd Degree</SelectItem>
+                      <SelectItem value="3rd" data-testid="option-connection-3rd">3rd Degree</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              {activeFiltersCount > 0 && (
+                <div className="flex items-center justify-between flex-wrap gap-2" data-testid="container-filter-actions">
+                  <p className="text-sm text-muted-foreground" data-testid="text-filters-applied">
+                    {activeFiltersCount} filter{activeFiltersCount > 1 ? "s" : ""} applied
+                  </p>
+                  <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="button-clear-filters">
+                    Clear all filters
+                  </Button>
+                </div>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+        </div>
 
         {/* Results */}
-        <Card data-testid="card-results">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-4">
+        <div data-testid="card-results">
+          <div className="flex flex-row flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
-              <h2 className="text-lg md:text-xl font-semibold" data-testid="text-results-title">Followers</h2>
+              <h2 className="text-xl font-semibold" data-testid="text-results-title">Results</h2>
               {followers.length > 0 && (
                 <Badge variant="secondary" data-testid="badge-results-count">
                   {filteredFollowers.length} of {followers.length}
@@ -554,12 +548,13 @@ export default function Home() {
                 Showing filtered results
               </p>
             )}
-          </CardHeader>
-          <CardContent>
+          </div>
+          
+          <div className="rounded-lg border border-border overflow-hidden">
             {searchMutation.isPending ? (
-              <div className="space-y-3" data-testid="skeleton-loading">
+              <div className="p-6 space-y-3 bg-card" data-testid="skeleton-loading">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="flex items-center gap-4 p-4 rounded-md border" data-testid={`skeleton-row-${i}`}>
+                  <div key={i} className="flex items-center gap-4 p-4 rounded-md border border-border" data-testid={`skeleton-row-${i}`}>
                     <Skeleton className="h-10 w-10 rounded-full" data-testid={`skeleton-avatar-${i}`} />
                     <div className="flex-1 space-y-2">
                       <Skeleton className="h-4 w-1/4" data-testid={`skeleton-name-${i}`} />
@@ -570,17 +565,17 @@ export default function Home() {
                 ))}
               </div>
             ) : followers.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center" data-testid="empty-state">
+              <div className="flex flex-col items-center justify-center py-16 text-center bg-card" data-testid="empty-state">
                 <div className="flex items-center justify-center w-16 h-16 rounded-full bg-muted mb-4" data-testid="icon-container-empty">
                   <Users className="h-8 w-8 text-muted-foreground" />
                 </div>
                 <h3 className="text-lg font-medium mb-1" data-testid="text-empty-title">No followers yet</h3>
                 <p className="text-sm text-muted-foreground max-w-sm" data-testid="text-empty-description">
-                  Enter a company name above and click Search to find followers of that company on LinkedIn.
+                  Enter a competitor company name above and click Search to find their followers on LinkedIn.
                 </p>
               </div>
             ) : filteredFollowers.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center" data-testid="no-results-state">
+              <div className="flex flex-col items-center justify-center py-16 text-center bg-card" data-testid="no-results-state">
                 <div className="flex items-center justify-center w-16 h-16 rounded-full bg-muted mb-4" data-testid="icon-container-no-results">
                   <Filter className="h-8 w-8 text-muted-foreground" />
                 </div>
@@ -595,22 +590,22 @@ export default function Home() {
             ) : (
               <>
                 {/* Desktop Table View */}
-                <div className="hidden md:block overflow-x-auto" data-testid="desktop-table-container">
+                <div className="hidden md:block" data-testid="desktop-table-container">
                   <Table data-testid="table-followers">
                     <TableHeader>
-                      <TableRow data-testid="table-header-row">
-                        <TableHead className="min-w-[180px]" data-testid="table-header-name">Name</TableHead>
-                        <TableHead className="min-w-[150px]" data-testid="table-header-title">Title</TableHead>
-                        <TableHead className="min-w-[140px]" data-testid="table-header-company">Company</TableHead>
-                        <TableHead className="min-w-[140px]" data-testid="table-header-location">Location</TableHead>
-                        <TableHead className="min-w-[100px]" data-testid="table-header-connection">Connection</TableHead>
-                        <TableHead className="min-w-[110px]" data-testid="table-header-industry">Industry</TableHead>
-                        <TableHead className="min-w-[80px] text-right" data-testid="table-header-actions">Actions</TableHead>
+                      <TableRow className="bg-muted/50 hover:bg-muted/50" data-testid="table-header-row">
+                        <TableHead className="font-semibold" data-testid="table-header-name">Name</TableHead>
+                        <TableHead className="font-semibold" data-testid="table-header-title">Title</TableHead>
+                        <TableHead className="font-semibold" data-testid="table-header-company">Company</TableHead>
+                        <TableHead className="font-semibold" data-testid="table-header-location">Location</TableHead>
+                        <TableHead className="font-semibold" data-testid="table-header-connection">Connection</TableHead>
+                        <TableHead className="font-semibold" data-testid="table-header-industry">Industry</TableHead>
+                        <TableHead className="font-semibold text-right" data-testid="table-header-actions">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredFollowers.map((follower) => (
-                        <TableRow key={follower.id} data-testid={`desktop-row-follower-${follower.id}`}>
+                        <TableRow key={follower.id} className="hover:bg-muted/30" data-testid={`desktop-row-follower-${follower.id}`}>
                           <TableCell className="font-medium" data-testid={`desktop-cell-name-${follower.id}`}>{follower.name}</TableCell>
                           <TableCell className="text-muted-foreground" data-testid={`desktop-cell-title-${follower.id}`}>{follower.title}</TableCell>
                           <TableCell data-testid={`desktop-cell-company-${follower.id}`}>{follower.company}</TableCell>
@@ -635,17 +630,18 @@ export default function Home() {
                           <TableCell className="text-right">
                             <Button
                               variant="ghost"
-                              size="icon"
+                              size="sm"
                               asChild
+                              className="gap-1"
                               data-testid={`desktop-button-profile-${follower.id}`}
                             >
                               <a
                                 href={follower.profileUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                aria-label={`View ${follower.name}'s LinkedIn profile`}
                               >
-                                <ExternalLink className="h-4 w-4" />
+                                View
+                                <ExternalLink className="h-3 w-3" />
                               </a>
                             </Button>
                           </TableCell>
@@ -656,15 +652,15 @@ export default function Home() {
                 </div>
 
                 {/* Mobile Card View */}
-                <div className="md:hidden space-y-3" data-testid="mobile-cards-container">
+                <div className="md:hidden p-4 space-y-3 bg-card" data-testid="mobile-cards-container">
                   {filteredFollowers.map((follower) => (
                     <FollowerCard key={follower.id} follower={follower} />
                   ))}
                 </div>
               </>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     </div>
   );
