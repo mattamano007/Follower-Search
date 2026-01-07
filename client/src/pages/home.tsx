@@ -244,8 +244,8 @@ export default function Home() {
       {/* Hero Section */}
       <div className="border-b border-border">
         <div className="max-w-6xl mx-auto px-4 md:px-6 py-12 md:py-16">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-            <div className="space-y-4">
+          <div className="flex flex-col items-center text-center gap-6">
+            <div className="space-y-4 flex flex-col items-center">
               <div className="flex items-center gap-3" data-testid="container-logo">
                 <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 border border-primary/20">
                   <Target className="h-6 w-6 text-primary" />
