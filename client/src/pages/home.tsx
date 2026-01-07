@@ -242,32 +242,33 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background" data-testid="page-home">
       {/* Hero Section */}
-      <div className="border-b border-border">
-        <div className="max-w-6xl mx-auto px-4 md:px-6 py-12 md:py-16">
-          <div className="flex flex-col items-center text-center gap-6">
-            <div className="space-y-4 flex flex-col items-center">
-              <div className="flex items-center gap-3" data-testid="container-logo">
-                <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 border border-primary/20">
-                  <Target className="h-6 w-6 text-primary" />
-                </div>
-                <Badge variant="secondary" className="text-xs" data-testid="badge-connection-status">
-                  {isConnected ? (
-                    <>
-                      <CheckCircle className="h-3 w-3 mr-1" />
-                      Connected
-                    </>
-                  ) : (
-                    <>
-                      <AlertCircle className="h-3 w-3 mr-1" />
-                      Mock Mode
-                    </>
-                  )}
-                </Badge>
-              </div>
-              <h1 className="text-4xl md:text-5xl font-bold tracking-tight" data-testid="text-page-title">
-                Competitor Follower Scraper
+      <div className="border-b border-border bg-gradient-to-b from-primary/5 via-background to-background">
+        <div className="max-w-6xl mx-auto px-4 md:px-6 py-16 md:py-24">
+          <div className="flex flex-col items-center text-center gap-8">
+            <div className="space-y-6 flex flex-col items-center">
+              <Badge variant="secondary" className="text-xs gap-1.5" data-testid="badge-connection-status">
+                {isConnected ? (
+                  <>
+                    <CheckCircle className="h-3 w-3" />
+                    Connected
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="h-3 w-3" />
+                    Mock Mode
+                  </>
+                )}
+              </Badge>
+              <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-tight" data-testid="text-page-title">
+                <span className="bg-gradient-to-r from-white via-white to-muted-foreground bg-clip-text text-transparent">
+                  Competitor Follower
+                </span>
+                <br />
+                <span className="bg-gradient-to-r from-primary via-primary to-purple-400 bg-clip-text text-transparent">
+                  Scraper
+                </span>
               </h1>
-              <p className="text-lg text-muted-foreground max-w-xl" data-testid="text-page-description">
+              <p className="text-lg md:text-xl text-muted-foreground max-w-2xl" data-testid="text-page-description">
                 Extract and analyze competitor follower lists from LinkedIn Sales Navigator. Identify leads, discover patterns, and export data.
               </p>
             </div>
