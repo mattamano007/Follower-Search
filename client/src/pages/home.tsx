@@ -242,8 +242,10 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background" data-testid="page-home">
       {/* Hero Section */}
-      <div className="border-b border-border bg-gradient-to-b from-primary/5 via-background to-background">
-        <div className="max-w-6xl mx-auto px-4 md:px-6 py-16 md:py-24">
+      <div className="border-b border-border relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-purple-500/5" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
+        <div className="relative max-w-6xl mx-auto px-4 md:px-6 py-16 md:py-24">
           <div className="flex flex-col items-center text-center gap-8">
             <div className="space-y-6 flex flex-col items-center">
               <Badge variant="secondary" className="text-xs gap-1.5" data-testid="badge-connection-status">
