@@ -263,7 +263,7 @@ export default function Home() {
               </Badge>
               <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-tight" data-testid="text-page-title">
                 <span className="bg-gradient-to-r from-white via-white to-muted-foreground bg-clip-text text-transparent">
-                  Follower
+                  Competitor Follower
                 </span>
                 <br />
                 <span className="bg-gradient-to-r from-primary via-primary to-purple-400 bg-clip-text text-transparent">
