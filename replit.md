@@ -1,33 +1,40 @@
-# Competitor Follower Scraper
+# Competitor Follower Search
 
 ## Overview
-A single-page application for extracting and analyzing competitor follower lists from LinkedIn Sales Navigator. Features a dark, minimal design inspired by modern SaaS applications. Currently uses mock data for demonstration purposes with the ability to connect to real LinkedIn Sales Navigator API.
+A single-page application for importing and analyzing competitor follower lists. Features a 3-step guided wizard (Import → Review → Export) optimized for non-technical users. Uses manual CSV/text import (no LinkedIn authentication or scraping). Design follows Mudita Studios aesthetic with Deep Space Blue background and Electric Violet accents.
 
 ## Features
-- Search competitor followers by company name
-- Filter followers by job title, location, industry, and connection degree
-- Export filtered results to CSV
-- Mock LinkedIn Sales Navigator connection flow
+- 3-step wizard flow: Import → Review → Export
+- CSV file upload with drag & drop support
+- Paste text import with intelligent parsing
+- Automatic deduplication of entries
+- Filter imported data by name, title, or company
+- Export to CSV or JSON formats
 - Responsive design with desktop table and mobile card views
 
 ## Project Architecture
 
 ### Frontend (`client/src/`)
-- **pages/home.tsx**: Main application page with search, filters, and results display
+- **pages/home.tsx**: Simplified home page with hero section and wizard container
+- **components/FollowerWizard.tsx**: Main 3-step wizard component
+  - Step 1: Import (CSV upload, paste text, sample CSV, help modal)
+  - Step 2: Review (data table, filtering)
+  - Step 3: Export (CSV/JSON download)
 - **App.tsx**: Root component with routing setup
 - Uses shadcn/ui components for consistent UI
 - TanStack Query for data fetching
-- Responsive design: Table view for desktop (md:+), Card view for mobile
 
 ### Backend (`server/`)
 - **routes.ts**: API endpoints
-  - `POST /api/connect`: Mock LinkedIn connection
-  - `POST /api/search`: Search followers (returns 50 mock followers)
-  - `POST /api/disconnect`: Disconnect from LinkedIn
+  - `POST /api/parse`: Parse CSV or pasted text, return extracted followers
+- **parseFollowers.ts**: Parsing engine
+  - Supports 50+ header variants for robust CSV parsing
+  - Extracts person name, title, company name, URLs from various formats
+  - Deduplication using profile_url, company_url+name, or composite key
 
 ### Shared (`shared/`)
 - **schema.ts**: TypeScript types and Zod schemas
-  - Follower, FollowerFilters, SearchRequest, ConnectionCredentials types
+  - ImportedFollower, ParseResponse types
 
 ## Tech Stack
 - React + TypeScript
@@ -39,20 +46,24 @@ A single-page application for extracting and analyzing competitor follower lists
 - Zod for validation
 
 ## Design Guidelines
-- Uses Inter font family for sans-serif
-- JetBrains Mono for monospace
-- Blue primary color scheme (217 91% 60%)
-- Consistent spacing using Tailwind primitives
-- Cards with subtle borders and shadows
-- Responsive breakpoints: mobile first, md: for desktop
+- Mudita Studios design system
+- Deep Space Blue background (230 35% 7%)
+- Electric Violet primary (265 85% 65%)
+- Outfit font for headings, DM Sans for body
+- Responsive: mobile first, md: for desktop
 
 ## Recent Changes
-- January 2026: Initial implementation of Sales Navigator Follower Tool
-  - Created schema with Follower and filter types
-  - Built responsive UI with desktop table and mobile cards
-  - Implemented mock backend API
-  - Added CSV export functionality
-  - Comprehensive data-testid coverage for testing
+- January 2026: 3-step wizard UI refactor
+  - Created FollowerWizard component with guided flow
+  - Added drag & drop CSV upload
+  - Added sample CSV template download
+  - Added "How do I export?" help modal
+  - Removed search/filter clutter, mock mode badge
+  - Simplified home page layout
+- January 2026: Improved parsing engine
+  - Expanded header mappings (50+ variants)
+  - Added intelligent text pattern matching
+  - Enhanced deduplication with multiple key strategies
 
 ## Running the App
 The app runs on port 5000 with `npm run dev`. The frontend and backend are served together via Vite's middleware integration.
