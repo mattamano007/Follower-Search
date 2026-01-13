@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useMemo } from "react";
-import { Upload, FileText, Download, Search, CheckCircle, HelpCircle, ArrowRight, ArrowLeft, X, ExternalLink, Users, Building2, AlertTriangle, Check } from "lucide-react";
+import { Upload, FileText, Download, Search, CheckCircle, HelpCircle, ArrowRight, ArrowLeft, X, ExternalLink, Users, Building2, AlertTriangle, Check, Flame, Thermometer, Snowflake, Target, Zap, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,10 +9,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import type { ImportedFollower, ParseResponse } from "@shared/schema";
+import type { ImportedFollower, ParseResponse, ICPCriteria } from "@shared/schema";
 
 type WizardStep = 1 | 2 | 3;
 
@@ -23,6 +24,15 @@ interface ParseStats {
   withProfileUrl: number;
   withTitle: number;
   incompleteProfiles: number;
+}
+
+interface ICPStats {
+  total: number;
+  hotLeads: number;
+  warmLeads: number;
+  coldLeads: number;
+  highIntentLeads: number;
+  withEmail: number;
 }
 
 function StepIndicator({ currentStep }: { currentStep: WizardStep }) {
@@ -215,6 +225,38 @@ export default function FollowerWizard() {
   const [parseStats, setParseStats] = useState<ParseStats | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [selectedIcpId, setSelectedIcpId] = useState<string>("");
+  const [icpStats, setIcpStats] = useState<ICPStats | null>(null);
+  const [exportFormat, setExportFormat] = useState<string>("csv");
+  const [exportSegment, setExportSegment] = useState<string>("all");
+
+  const { data: templatesData } = useQuery<{ templates: ICPCriteria[] }>({
+    queryKey: ["/api/icp-templates"],
+  });
+
+  const icpTemplates = templatesData?.templates || [];
+
+  const scoreMutation = useMutation({
+    mutationFn: async (data: { leads: ImportedFollower[]; icpId: string }) => {
+      const res = await apiRequest("POST", "/api/score-leads", data);
+      return res.json() as Promise<{ success: boolean; leads: ImportedFollower[]; stats: ICPStats }>;
+    },
+    onSuccess: (data) => {
+      setImportedFollowers(data.leads);
+      setIcpStats(data.stats);
+      toast({
+        title: "Leads Scored",
+        description: `${data.stats.hotLeads} hot leads, ${data.stats.warmLeads} warm leads found`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Scoring Failed",
+        description: "Failed to score leads. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const parseMutation = useMutation({
     mutationFn: async (data: { content: string; source: "salesnav_export_csv" | "pasted_text" }) => {
@@ -225,6 +267,9 @@ export default function FollowerWizard() {
       setImportedFollowers(data.followers);
       setSelectedIds(new Set(data.followers.map(f => f.id)));
       setWarnings(data.warnings || []);
+      setSelectedIcpId("");
+      setIcpStats(null);
+      setExportSegment("all");
       
       if (data.stats) {
         setParseStats({
@@ -436,6 +481,114 @@ Alex Chen,CTO,Startup Labs,https://linkedin.com/company/startuplabs,https://link
     });
   };
 
+  const getSegmentedData = useCallback(() => {
+    let data = exportData;
+    if (icpStats && exportSegment !== "all") {
+      if (exportSegment === "hot") {
+        data = exportData.filter(f => f.icpTier === "hot");
+      } else if (exportSegment === "warm") {
+        data = exportData.filter(f => f.icpTier === "hot" || f.icpTier === "warm");
+      } else if (exportSegment === "highintent") {
+        data = exportData.filter(f => f.isHighIntent);
+      }
+    }
+    return data;
+  }, [exportData, exportSegment, icpStats]);
+
+  const getExportCount = useCallback(() => {
+    return getSegmentedData().length;
+  }, [getSegmentedData]);
+
+  const splitName = (fullName: string | undefined) => {
+    if (!fullName) return { firstName: "", lastName: "" };
+    const parts = fullName.trim().split(/\s+/);
+    if (parts.length === 1) {
+      return { firstName: parts[0], lastName: "" };
+    }
+    return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+  };
+
+  const exportToHubSpot = (data: ImportedFollower[]) => {
+    const headers = ["Email", "First Name", "Last Name", "Company Name", "Job Title", "LinkedIn URL", "ICP Score", "High Intent", "Lead Source"];
+    const csvContent = [
+      headers.join(","),
+      ...data.map((f) => {
+        const { firstName, lastName } = splitName(f.person_name);
+        return [
+          f.email || "", firstName, lastName, f.company_name,
+          f.title || "", f.profile_url || "", f.icpScore?.toString() || "",
+          f.isHighIntent ? "Yes" : "No", "Competitor Follower Import"
+        ].map((field) => `"${String(field).replace(/"/g, '""')}"`).join(",");
+      }),
+    ].join("\n");
+    return csvContent;
+  };
+
+  const exportToApollo = (data: ImportedFollower[]) => {
+    const headers = ["First Name", "Last Name", "Title", "Email", "Company", "Company Domain", "LinkedIn URL", "ICP Score"];
+    const csvContent = [
+      headers.join(","),
+      ...data.map((f) => {
+        const { firstName, lastName } = splitName(f.person_name);
+        const domain = f.company_url?.replace(/https?:\/\/(www\.)?/, "").split("/")[0] || "";
+        return [
+          firstName, lastName, f.title || "", f.email || "",
+          f.company_name, domain, f.profile_url || "", f.icpScore?.toString() || ""
+        ].map((field) => `"${String(field).replace(/"/g, '""')}"`).join(",");
+      }),
+    ].join("\n");
+    return csvContent;
+  };
+
+  const handleExport = () => {
+    const data = getSegmentedData();
+    let content: string;
+    let filename: string;
+    let mimeType: string;
+
+    const dateStr = new Date().toISOString().split("T")[0];
+
+    if (exportFormat === "json") {
+      content = JSON.stringify(data, null, 2);
+      filename = `followers_export_${dateStr}.json`;
+      mimeType = "application/json";
+    } else if (exportFormat === "hubspot") {
+      content = exportToHubSpot(data);
+      filename = `followers_hubspot_${dateStr}.csv`;
+      mimeType = "text/csv";
+    } else if (exportFormat === "apollo") {
+      content = exportToApollo(data);
+      filename = `followers_apollo_${dateStr}.csv`;
+      mimeType = "text/csv";
+    } else {
+      const headers = ["Person Name", "Title", "Company Name", "Company URL", "Profile URL", "ICP Score", "ICP Tier", "High Intent"];
+      content = [
+        headers.join(","),
+        ...data.map((f) =>
+          [f.person_name || "", f.title || "", f.company_name, f.company_url || "", f.profile_url || "",
+           f.icpScore?.toString() || "", f.icpTier || "", f.isHighIntent ? "Yes" : "No"]
+            .map((field) => `"${String(field).replace(/"/g, '""')}"`)
+            .join(",")
+        ),
+      ].join("\n");
+      filename = `followers_export_${dateStr}.csv`;
+      mimeType = "text/csv";
+    }
+
+    const blob = new Blob([content], { type: mimeType });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    window.URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export Complete",
+      description: `Exported ${data.length} leads to ${exportFormat.toUpperCase()}`,
+    });
+  };
+
   const startOver = () => {
     setStep(1);
     setImportedFollowers([]);
@@ -444,6 +597,10 @@ Alex Chen,CTO,Startup Labs,https://linkedin.com/company/startuplabs,https://link
     setParseStats(null);
     setSearchFilter("");
     setWarnings([]);
+    setSelectedIcpId("");
+    setIcpStats(null);
+    setExportFormat("csv");
+    setExportSegment("all");
   };
 
   const previewFollowers = filteredFollowers.slice(0, 50);
@@ -622,6 +779,70 @@ Name | Title | Company"
             </div>
           )}
 
+          {/* ICP Scoring Section */}
+          <div className="p-4 rounded-md border bg-card space-y-4" data-testid="icp-section">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <Target className="h-5 w-5 text-primary" />
+                <h3 className="font-semibold">Lead Scoring (ICP)</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <Select value={selectedIcpId} onValueChange={setSelectedIcpId}>
+                  <SelectTrigger className="w-[220px]" data-testid="select-icp">
+                    <SelectValue placeholder="Select ICP profile..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {icpTemplates.map((template) => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={() => selectedIcpId && scoreMutation.mutate({ leads: importedFollowers, icpId: selectedIcpId })}
+                  disabled={!selectedIcpId || scoreMutation.isPending}
+                  data-testid="button-score-leads"
+                >
+                  {scoreMutation.isPending ? "Scoring..." : "Score Leads"}
+                </Button>
+              </div>
+            </div>
+
+            {icpStats && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="icp-stats">
+                <div className="flex items-center gap-2 p-3 rounded-md border border-red-500/30 bg-red-500/5">
+                  <Flame className="h-4 w-4 text-red-500" />
+                  <div>
+                    <p className="text-lg font-semibold">{icpStats.hotLeads}</p>
+                    <p className="text-xs text-muted-foreground">Hot Leads (80+)</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 p-3 rounded-md border border-orange-500/30 bg-orange-500/5">
+                  <Thermometer className="h-4 w-4 text-orange-500" />
+                  <div>
+                    <p className="text-lg font-semibold">{icpStats.warmLeads}</p>
+                    <p className="text-xs text-muted-foreground">Warm Leads (60-79)</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 p-3 rounded-md border border-blue-500/30 bg-blue-500/5">
+                  <Snowflake className="h-4 w-4 text-blue-500" />
+                  <div>
+                    <p className="text-lg font-semibold">{icpStats.coldLeads}</p>
+                    <p className="text-xs text-muted-foreground">Cold Leads (0-59)</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 p-3 rounded-md border border-purple-500/30 bg-purple-500/5">
+                  <Zap className="h-4 w-4 text-purple-500" />
+                  <div>
+                    <p className="text-lg font-semibold">{icpStats.highIntentLeads}</p>
+                    <p className="text-xs text-muted-foreground">High Intent</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Warnings */}
           {warnings.length > 0 && (
             <div className="p-3 rounded-md bg-yellow-500/10 border border-yellow-500/30 text-sm" data-testid="warnings-container">
@@ -688,6 +909,7 @@ Name | Title | Company"
                   <TableHead>Name</TableHead>
                   <TableHead>Title</TableHead>
                   <TableHead>Company</TableHead>
+                  {icpStats && <TableHead className="w-[80px]">ICP Score</TableHead>}
                   <TableHead className="w-[100px]">Profile</TableHead>
                 </TableRow>
               </TableHeader>
@@ -723,6 +945,24 @@ Name | Title | Company"
                       </TableCell>
                       <TableCell>{follower.title || "-"}</TableCell>
                       <TableCell>{follower.company_name}</TableCell>
+                      {icpStats && (
+                        <TableCell>
+                          {follower.icpScore !== undefined ? (
+                            <Badge 
+                              variant={follower.icpTier === "hot" ? "default" : "secondary"}
+                              className={
+                                follower.icpTier === "hot" 
+                                  ? "bg-red-500/20 text-red-400 border-red-500/30" 
+                                  : follower.icpTier === "warm"
+                                  ? "bg-orange-500/20 text-orange-400 border-orange-500/30"
+                                  : "bg-blue-500/20 text-blue-400 border-blue-500/30"
+                              }
+                            >
+                              {follower.icpScore}
+                            </Badge>
+                          ) : "-"}
+                        </TableCell>
+                      )}
                       <TableCell>
                         {follower.profile_url ? (
                           <Button variant="ghost" size="icon" asChild>
@@ -792,64 +1032,136 @@ Name | Title | Company"
                   {new Set(exportData.map(f => f.company_name.toLowerCase())).size}
                 </p>
               </div>
-              <div>
-                <p className="text-muted-foreground">With Profile URL</p>
-                <p className="text-lg font-semibold">
-                  {exportData.filter(f => f.profile_url).length}
-                </p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Complete Profiles</p>
-                <p className="text-lg font-semibold">
-                  {exportData.filter(f => f.person_name && f.title && f.profile_url).length}
-                </p>
-              </div>
+              {icpStats && (
+                <>
+                  <div>
+                    <p className="text-muted-foreground">Hot Leads</p>
+                    <p className="text-lg font-semibold text-red-400">
+                      {exportData.filter(f => f.icpTier === "hot").length}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Warm Leads</p>
+                    <p className="text-lg font-semibold text-orange-400">
+                      {exportData.filter(f => f.icpTier === "warm").length}
+                    </p>
+                  </div>
+                </>
+              )}
+              {!icpStats && (
+                <>
+                  <div>
+                    <p className="text-muted-foreground">With Profile URL</p>
+                    <p className="text-lg font-semibold">
+                      {exportData.filter(f => f.profile_url).length}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Complete Profiles</p>
+                    <p className="text-lg font-semibold">
+                      {exportData.filter(f => f.person_name && f.title && f.profile_url).length}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div
-              className="border rounded-lg p-6 hover-elevate cursor-pointer transition-all"
-              onClick={exportToCSV}
-              data-testid="card-export-csv"
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2 rounded-md bg-primary/10">
-                  <FileText className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold">Export as CSV</h3>
-                  <p className="text-sm text-muted-foreground">Spreadsheet-compatible format</p>
-                </div>
+          {/* Segmentation */}
+          {icpStats && (
+            <div className="p-4 rounded-md border bg-card space-y-3" data-testid="export-segmentation">
+              <h3 className="font-semibold">Export Segment</h3>
+              <div className="flex flex-wrap gap-2">
+                <Button 
+                  variant={exportSegment === "all" ? "default" : "outline"} 
+                  size="sm"
+                  onClick={() => setExportSegment("all")}
+                  data-testid="segment-all"
+                >
+                  All Leads ({exportData.length})
+                </Button>
+                <Button 
+                  variant={exportSegment === "hot" ? "default" : "outline"} 
+                  size="sm"
+                  onClick={() => setExportSegment("hot")}
+                  data-testid="segment-hot"
+                >
+                  <Flame className="h-3 w-3 mr-1" />
+                  Hot Only ({exportData.filter(f => f.icpTier === "hot").length})
+                </Button>
+                <Button 
+                  variant={exportSegment === "warm" ? "default" : "outline"} 
+                  size="sm"
+                  onClick={() => setExportSegment("warm")}
+                  data-testid="segment-warm"
+                >
+                  <Thermometer className="h-3 w-3 mr-1" />
+                  Warm+ ({exportData.filter(f => f.icpTier === "hot" || f.icpTier === "warm").length})
+                </Button>
+                <Button 
+                  variant={exportSegment === "highintent" ? "default" : "outline"} 
+                  size="sm"
+                  onClick={() => setExportSegment("highintent")}
+                  data-testid="segment-highintent"
+                >
+                  <Zap className="h-3 w-3 mr-1" />
+                  High Intent ({exportData.filter(f => f.isHighIntent).length})
+                </Button>
               </div>
-              <Button className="w-full gap-2" data-testid="button-export-csv">
-                <Download className="h-4 w-4" />
-                Download CSV
-              </Button>
             </div>
+          )}
 
-            <div
-              className="border rounded-lg p-6 hover-elevate cursor-pointer transition-all"
-              onClick={exportToJSON}
-              data-testid="card-export-json"
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2 rounded-md bg-primary/10">
-                  <FileText className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-semibold">Export as JSON</h3>
-                  <p className="text-sm text-muted-foreground">For developers and integrations</p>
-                </div>
-              </div>
-              <Button variant="outline" className="w-full gap-2" data-testid="button-export-json">
-                <Download className="h-4 w-4" />
-                Download JSON
+          {/* Export Format Selection */}
+          <div className="p-4 rounded-md border bg-card space-y-3" data-testid="export-format">
+            <h3 className="font-semibold">Export Format</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <Button 
+                variant={exportFormat === "csv" ? "default" : "outline"} 
+                size="sm"
+                onClick={() => setExportFormat("csv")}
+                data-testid="format-csv"
+              >
+                Generic CSV
+              </Button>
+              <Button 
+                variant={exportFormat === "hubspot" ? "default" : "outline"} 
+                size="sm"
+                onClick={() => setExportFormat("hubspot")}
+                data-testid="format-hubspot"
+              >
+                HubSpot CSV
+              </Button>
+              <Button 
+                variant={exportFormat === "apollo" ? "default" : "outline"} 
+                size="sm"
+                onClick={() => setExportFormat("apollo")}
+                data-testid="format-apollo"
+              >
+                Apollo.io CSV
+              </Button>
+              <Button 
+                variant={exportFormat === "json" ? "default" : "outline"} 
+                size="sm"
+                onClick={() => setExportFormat("json")}
+                data-testid="format-json"
+              >
+                JSON
               </Button>
             </div>
           </div>
 
-          <div className="text-center pt-4">
+          {/* Download Button */}
+          <Button 
+            className="w-full gap-2" 
+            size="lg"
+            onClick={handleExport}
+            data-testid="button-download"
+          >
+            <Download className="h-5 w-5" />
+            Download {exportFormat.toUpperCase()} ({getExportCount()} leads)
+          </Button>
+
+          <div className="text-center">
             <Button variant="ghost" onClick={startOver} className="text-muted-foreground" data-testid="link-import-more">
               Import more followers
             </Button>

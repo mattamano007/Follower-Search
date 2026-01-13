@@ -9,7 +9,14 @@ A single-page application for importing and analyzing competitor follower lists.
 - Paste text import with intelligent parsing
 - Automatic deduplication of entries
 - Filter imported data by name, title, or company
-- Export to CSV or JSON formats
+- **ICP (Ideal Customer Profile) Lead Scoring**
+  - 6 pre-built ICP templates (FinOps, Finance Automation, Enterprise IT, DevOps, Sales, Marketing)
+  - Score leads based on title, company size, industry, keywords
+  - Hot/Warm/Cold tier classification
+  - High-intent lead identification
+- **Multiple Export Formats**
+  - Generic CSV, HubSpot CSV, Apollo.io CSV, JSON
+  - Export segmentation (all, hot only, warm+, high intent)
 - Responsive design with desktop table and mobile card views
 
 ## Project Architecture
@@ -27,14 +34,20 @@ A single-page application for importing and analyzing competitor follower lists.
 ### Backend (`server/`)
 - **routes.ts**: API endpoints
   - `POST /api/parse`: Parse CSV or pasted text, return extracted followers
+  - `GET /api/icp-templates`: Get pre-built ICP templates
+  - `POST /api/score-leads`: Score leads with selected ICP criteria
 - **parseFollowers.ts**: Parsing engine
   - Supports 50+ header variants for robust CSV parsing
-  - Extracts person name, title, company name, URLs from various formats
+  - Extracts person name, title, company name, URLs, location, industry from various formats
   - Deduplication using profile_url, company_url+name, or composite key
+- **icp-scorer.ts**: ICP scoring algorithm
+  - Calculates lead score based on title, company size, industry, location, keywords
+  - Classifies leads into Hot (80+), Warm (60-79), Cold (0-59) tiers
 
 ### Shared (`shared/`)
 - **schema.ts**: TypeScript types and Zod schemas
-  - ImportedFollower, ParseResponse types
+  - ImportedFollower, ParseResponse, ICPCriteria types
+- **icp-templates.ts**: Pre-built ICP template configurations
 
 ## Tech Stack
 - React + TypeScript
@@ -53,12 +66,18 @@ A single-page application for importing and analyzing competitor follower lists.
 - Responsive: mobile first, md: for desktop
 
 ## Recent Changes
+- January 2026: ICP Lead Scoring & Enhanced Export
+  - Added 6 pre-built ICP templates for lead scoring
+  - Implemented scoring algorithm (title, company, industry, keywords)
+  - Added Hot/Warm/Cold tier classification with visual indicators
+  - Added export segmentation (filter by lead tier)
+  - Added HubSpot, Apollo.io, and JSON export formats
+  - Extended data model with icpScore, icpTier, isHighIntent fields
 - January 2026: 3-step wizard UI refactor
   - Created FollowerWizard component with guided flow
   - Added drag & drop CSV upload
   - Added sample CSV template download
   - Added "How do I export?" help modal
-  - Removed search/filter clutter, mock mode badge
   - Simplified home page layout
 - January 2026: Improved parsing engine
   - Expanded header mappings (50+ variants)
