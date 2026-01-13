@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useMemo } from "react";
-import { Upload, FileText, Download, Search, CheckCircle, HelpCircle, ArrowRight, ArrowLeft, X, ExternalLink, Users, Building2, AlertTriangle, Check, Flame, Thermometer, Snowflake, Target, Zap, Mail } from "lucide-react";
+import { Upload, FileText, Download, Search, CheckCircle, HelpCircle, ArrowRight, ArrowLeft, X, ExternalLink, Users, Building2, AlertTriangle, Check, Flame, Thermometer, Snowflake, Target, Zap, Mail, Linkedin, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,8 +12,99 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { ImportedFollower, ParseResponse, ICPCriteria } from "@shared/schema";
+
+interface LinkedInUser {
+  name: string;
+  given_name: string;
+  family_name: string;
+  picture: string;
+  email: string;
+}
+
+function LinkedInConnect() {
+  const { data, isLoading } = useQuery<{ authenticated: boolean; user?: LinkedInUser }>({
+    queryKey: ["/api/linkedin-user"],
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/auth/linkedin/logout");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/linkedin-user"] });
+    },
+  });
+
+  const handleLinkedInLogin = () => {
+    window.location.href = "/auth/linkedin";
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-4 mb-6 rounded-lg border border-border bg-card">
+        <span className="text-sm text-muted-foreground">Loading...</span>
+      </div>
+    );
+  }
+
+  if (data?.authenticated && data.user) {
+    return (
+      <div className="flex items-center justify-between p-4 mb-6 rounded-lg border border-green-500/30 bg-green-500/5" data-testid="linkedin-connected">
+        <div className="flex items-center gap-3">
+          {data.user.picture ? (
+            <img src={data.user.picture} alt={data.user.name} className="w-10 h-10 rounded-full" />
+          ) : (
+            <div className="w-10 h-10 rounded-full bg-[#0A66C2] flex items-center justify-center">
+              <Linkedin className="w-5 h-5 text-white" />
+            </div>
+          )}
+          <div>
+            <p className="text-sm font-medium text-foreground">{data.user.name}</p>
+            <p className="text-xs text-muted-foreground">{data.user.email}</p>
+          </div>
+          <Badge variant="outline" className="border-green-500/50 text-green-400 ml-2">
+            <CheckCircle className="w-3 h-3 mr-1" />
+            Connected
+          </Badge>
+        </div>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={() => logoutMutation.mutate()}
+          disabled={logoutMutation.isPending}
+          data-testid="button-linkedin-disconnect"
+        >
+          <LogOut className="w-4 h-4 mr-1" />
+          Disconnect
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-between p-4 mb-6 rounded-lg border border-border bg-card gap-4" data-testid="linkedin-connect">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-[#0A66C2] flex items-center justify-center">
+          <Linkedin className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <p className="text-sm font-medium text-foreground">Connect LinkedIn</p>
+          <p className="text-xs text-muted-foreground">Optional: Link your account for enhanced features</p>
+        </div>
+      </div>
+      <Button 
+        onClick={handleLinkedInLogin}
+        className="bg-[#0A66C2] hover:bg-[#004182] text-white gap-2"
+        data-testid="button-linkedin-connect"
+      >
+        <Linkedin className="w-4 h-4" />
+        Sign in with LinkedIn
+      </Button>
+    </div>
+  );
+}
 
 type WizardStep = 1 | 2 | 3;
 
@@ -608,6 +699,7 @@ Alex Chen,CTO,Startup Labs,https://linkedin.com/company/startuplabs,https://link
 
   return (
     <div className="space-y-6" data-testid="follower-wizard">
+      <LinkedInConnect />
       <StepIndicator currentStep={step} />
 
       {/* Step 1: Import */}

@@ -2,6 +2,24 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import session from "cookie-session";
+import axios from "axios";
+import crypto from "crypto";
+
+interface LinkedInUser {
+  sub: string;
+  name: string;
+  given_name: string;
+  family_name: string;
+  picture: string;
+  email: string;
+  email_verified: boolean;
+}
+
+interface SessionData {
+  user?: LinkedInUser;
+  oauthState?: string;
+}
 
 const app = express();
 const httpServer = createServer(app);
@@ -13,6 +31,17 @@ declare module "http" {
 }
 
 app.use(
+  session({
+    name: "sid",
+    keys: [process.env.SESSION_SECRET || "fallback-dev-secret-change-in-production"],
+    maxAge: 24 * 60 * 60 * 1000,
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "lax",
+  })
+);
+
+app.use(
   express.json({
     verify: (req, _res, buf) => {
       req.rawBody = buf;
@@ -21,6 +50,83 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+function generateState(): string {
+  return crypto.randomBytes(16).toString("hex");
+}
+
+app.get("/auth/linkedin", (req, res) => {
+  const state = generateState();
+  req.session!.oauthState = state;
+
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: process.env.LINKEDIN_CLIENT_ID || "",
+    redirect_uri: `${req.protocol}://${req.get("host")}/auth/linkedin/callback`,
+    scope: "openid profile email",
+    state,
+  });
+
+  res.redirect(`https://www.linkedin.com/oauth/v2/authorization?${params}`);
+});
+
+app.get("/auth/linkedin/callback", async (req, res) => {
+  const { code, state, error } = req.query;
+
+  if (error) {
+    console.error("LinkedIn error:", error);
+    return res.redirect("/?error=linkedin_auth_failed");
+  }
+
+  if (!code || !state) {
+    return res.redirect("/?error=missing_params");
+  }
+
+  if (state !== req.session!.oauthState) {
+    return res.redirect("/?error=invalid_state");
+  }
+
+  try {
+    const tokenResponse = await axios.post(
+      "https://www.linkedin.com/oauth/v2/accessToken",
+      new URLSearchParams({
+        grant_type: "authorization_code",
+        code: code as string,
+        redirect_uri: `${req.protocol}://${req.get("host")}/auth/linkedin/callback`,
+        client_id: process.env.LINKEDIN_CLIENT_ID || "",
+        client_secret: process.env.LINKEDIN_CLIENT_SECRET || "",
+      }),
+      { headers: { "Content-Type": "application/x-www-form-urlencoded" } }
+    );
+
+    const { access_token } = tokenResponse.data;
+
+    const userResponse = await axios.get("https://api.linkedin.com/v2/userinfo", {
+      headers: { Authorization: `Bearer ${access_token}` },
+    });
+
+    req.session!.user = userResponse.data;
+    delete req.session!.oauthState;
+
+    res.redirect("/");
+  } catch (err: any) {
+    console.error("LinkedIn auth error:", err.response?.data || err.message);
+    res.redirect("/?error=auth_failed");
+  }
+});
+
+app.get("/api/linkedin-user", (req, res) => {
+  if (req.session?.user) {
+    res.json({ authenticated: true, user: req.session.user });
+  } else {
+    res.json({ authenticated: false });
+  }
+});
+
+app.post("/auth/linkedin/logout", (req, res) => {
+  req.session = null;
+  res.json({ success: true });
+});
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
