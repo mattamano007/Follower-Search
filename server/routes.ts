@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { connectionCredentialsSchema, searchRequestSchema, type Follower } from "@shared/schema";
+import { connectionCredentialsSchema, searchRequestSchema, parseRequestSchema, type Follower } from "@shared/schema";
+import { parseCSV, parsePastedText } from "./parseFollowers";
 
 // Mock data generator
 function generateMockFollowers(companyName: string): Follower[] {
@@ -130,6 +131,48 @@ export async function registerRoutes(
       success: true, 
       message: "Disconnected from LinkedIn Sales Navigator" 
     });
+  });
+
+  // Parse followers from CSV or pasted text
+  app.post("/api/parse", async (req, res) => {
+    try {
+      const result = parseRequestSchema.safeParse(req.body);
+      
+      if (!result.success) {
+        return res.status(400).json({ 
+          success: false, 
+          followers: [],
+          total: 0,
+          duplicatesRemoved: 0,
+          errors: ["Invalid request format"]
+        });
+      }
+
+      const { content, source } = result.data;
+      
+      let parseResult;
+      if (source === "salesnav_export_csv") {
+        parseResult = parseCSV(content);
+      } else {
+        parseResult = parsePastedText(content);
+      }
+
+      return res.json({
+        success: parseResult.errors.length === 0 || parseResult.followers.length > 0,
+        followers: parseResult.followers,
+        total: parseResult.followers.length,
+        duplicatesRemoved: parseResult.duplicatesRemoved,
+        errors: parseResult.errors.length > 0 ? parseResult.errors : undefined
+      });
+    } catch (error) {
+      return res.status(500).json({ 
+        success: false, 
+        followers: [],
+        total: 0,
+        duplicatesRemoved: 0,
+        errors: ["Failed to parse content"]
+      });
+    }
   });
 
   return httpServer;

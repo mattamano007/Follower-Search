@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import type { Follower, FollowerFilters, ConnectionCredentials } from "@shared/schema";
+import ImportFollowers from "@/components/ImportFollowers";
 
 function FollowerCard({ follower }: { follower: Follower }) {
   return (
@@ -279,7 +280,8 @@ export default function Home() {
                 Extract and analyze competitor follower lists from LinkedIn Sales Navigator. Identify leads, discover patterns, and export data.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
+              <ImportFollowers />
               <Button
                 variant="outline"
                 size="icon"
