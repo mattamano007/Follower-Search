@@ -157,12 +157,29 @@ export async function registerRoutes(
         parseResult = parsePastedText(content);
       }
 
+      const uniqueCompanies = new Set(parseResult.followers.map(f => f.company_name.toLowerCase())).size;
+      const withProfileUrl = parseResult.followers.filter(f => f.profile_url).length;
+      const withTitle = parseResult.followers.filter(f => f.title).length;
+      const incompleteProfiles = parseResult.followers.filter(f => !f.person_name || !f.title || !f.profile_url).length;
+
+      const warnings: string[] = [];
+      if (incompleteProfiles > 0) {
+        warnings.push(`${incompleteProfiles} profiles are missing some information (name, title, or profile URL)`);
+      }
+
       return res.json({
         success: parseResult.errors.length === 0 || parseResult.followers.length > 0,
         followers: parseResult.followers,
         total: parseResult.followers.length,
         duplicatesRemoved: parseResult.duplicatesRemoved,
-        errors: parseResult.errors.length > 0 ? parseResult.errors : undefined
+        errors: parseResult.errors.length > 0 ? parseResult.errors : undefined,
+        warnings: warnings.length > 0 ? warnings : undefined,
+        stats: {
+          uniqueCompanies,
+          withProfileUrl,
+          withTitle,
+          incompleteProfiles,
+        }
       });
     } catch (error) {
       return res.status(500).json({ 

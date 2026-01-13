@@ -84,6 +84,13 @@ export const parseResponseSchema = z.object({
   total: z.number(),
   duplicatesRemoved: z.number(),
   errors: z.array(z.string()).optional(),
+  warnings: z.array(z.string()).optional(),
+  stats: z.object({
+    uniqueCompanies: z.number(),
+    withProfileUrl: z.number(),
+    withTitle: z.number(),
+    incompleteProfiles: z.number(),
+  }).optional(),
 });
 
 export type ParseResponse = z.infer<typeof parseResponseSchema>;

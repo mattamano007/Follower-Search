@@ -1,5 +1,5 @@
-import { useState, useRef, useCallback } from "react";
-import { Upload, FileText, Download, Search, CheckCircle, HelpCircle, ArrowRight, ArrowLeft, X, ExternalLink, Filter } from "lucide-react";
+import { useState, useRef, useCallback, useMemo } from "react";
+import { Upload, FileText, Download, Search, CheckCircle, HelpCircle, ArrowRight, ArrowLeft, X, ExternalLink, Users, Building2, AlertTriangle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,12 +7,23 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import type { ImportedFollower, ParseResponse } from "@shared/schema";
 
 type WizardStep = 1 | 2 | 3;
+
+interface ParseStats {
+  total: number;
+  duplicatesRemoved: number;
+  uniqueCompanies: number;
+  withProfileUrl: number;
+  withTitle: number;
+  incompleteProfiles: number;
+}
 
 function StepIndicator({ currentStep }: { currentStep: WizardStep }) {
   const steps = [
@@ -90,24 +101,78 @@ function HelpModal() {
   );
 }
 
-function ImportedFollowerCard({ follower }: { follower: ImportedFollower }) {
+function StatCard({ icon: Icon, label, value, variant = "default" }: { 
+  icon: React.ElementType; 
+  label: string; 
+  value: number | string;
+  variant?: "default" | "warning";
+}) {
+  return (
+    <div className={`flex items-center gap-3 p-3 rounded-md border ${
+      variant === "warning" ? "border-yellow-500/30 bg-yellow-500/5" : "border-border bg-card"
+    }`}>
+      <div className={`p-2 rounded-md ${
+        variant === "warning" ? "bg-yellow-500/10" : "bg-primary/10"
+      }`}>
+        <Icon className={`h-4 w-4 ${variant === "warning" ? "text-yellow-500" : "text-primary"}`} />
+      </div>
+      <div>
+        <p className="text-lg font-semibold">{value}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+function ImportedFollowerCard({ 
+  follower, 
+  isSelected, 
+  onToggle,
+  isIncomplete 
+}: { 
+  follower: ImportedFollower; 
+  isSelected: boolean;
+  onToggle: () => void;
+  isIncomplete: boolean;
+}) {
   return (
     <div
-      className="p-4 rounded-md border border-border bg-card space-y-3"
+      className={`p-4 rounded-md border space-y-3 transition-colors ${
+        isSelected ? "border-border bg-card" : "border-border/50 bg-muted/30 opacity-60"
+      }`}
       data-testid={`import-card-${follower.id}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1 min-w-0">
-          {follower.person_name && (
-            <p className="font-medium truncate" data-testid={`import-text-name-${follower.id}`}>
-              {follower.person_name}
-            </p>
-          )}
-          {follower.title && (
-            <p className="text-sm text-muted-foreground truncate" data-testid={`import-text-title-${follower.id}`}>
-              {follower.title}
-            </p>
-          )}
+        <div className="flex items-start gap-3">
+          <Checkbox 
+            checked={isSelected} 
+            onCheckedChange={onToggle}
+            data-testid={`checkbox-card-${follower.id}`}
+          />
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2">
+              {follower.person_name ? (
+                <p className="font-medium truncate" data-testid={`import-text-name-${follower.id}`}>
+                  {follower.person_name}
+                </p>
+              ) : (
+                <p className="text-muted-foreground italic">No name</p>
+              )}
+              {isIncomplete && (
+                <Tooltip>
+                  <TooltipTrigger>
+                    <AlertTriangle className="h-3 w-3 text-yellow-500" />
+                  </TooltipTrigger>
+                  <TooltipContent>Incomplete profile</TooltipContent>
+                </Tooltip>
+              )}
+            </div>
+            {follower.title && (
+              <p className="text-sm text-muted-foreground truncate" data-testid={`import-text-title-${follower.id}`}>
+                {follower.title}
+              </p>
+            )}
+          </div>
         </div>
         {follower.profile_url && (
           <Button
@@ -127,7 +192,7 @@ function ImportedFollowerCard({ follower }: { follower: ImportedFollower }) {
           </Button>
         )}
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1 pl-7">
         <p className="text-muted-foreground text-xs">Company</p>
         <p className="truncate font-medium" data-testid={`import-text-company-${follower.id}`}>
           {follower.company_name}
@@ -145,9 +210,11 @@ export default function FollowerWizard() {
   const [step, setStep] = useState<WizardStep>(1);
   const [pastedText, setPastedText] = useState("");
   const [importedFollowers, setImportedFollowers] = useState<ImportedFollower[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [searchFilter, setSearchFilter] = useState("");
-  const [parseStats, setParseStats] = useState<{ total: number; duplicatesRemoved: number } | null>(null);
+  const [parseStats, setParseStats] = useState<ParseStats | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
 
   const parseMutation = useMutation({
     mutationFn: async (data: { content: string; source: "salesnav_export_csv" | "pasted_text" }) => {
@@ -156,7 +223,28 @@ export default function FollowerWizard() {
     },
     onSuccess: (data) => {
       setImportedFollowers(data.followers);
-      setParseStats({ total: data.total, duplicatesRemoved: data.duplicatesRemoved });
+      setSelectedIds(new Set(data.followers.map(f => f.id)));
+      setWarnings(data.warnings || []);
+      
+      if (data.stats) {
+        setParseStats({
+          total: data.total,
+          duplicatesRemoved: data.duplicatesRemoved,
+          uniqueCompanies: data.stats.uniqueCompanies,
+          withProfileUrl: data.stats.withProfileUrl,
+          withTitle: data.stats.withTitle,
+          incompleteProfiles: data.stats.incompleteProfiles,
+        });
+      } else {
+        setParseStats({
+          total: data.total,
+          duplicatesRemoved: data.duplicatesRemoved,
+          uniqueCompanies: 0,
+          withProfileUrl: 0,
+          withTitle: 0,
+          incompleteProfiles: 0,
+        });
+      }
       
       if (data.followers.length > 0) {
         toast({
@@ -234,10 +322,12 @@ export default function FollowerWizard() {
   }, []);
 
   const downloadSampleCSV = () => {
-    const sampleData = `Name,Title,Company,Company URL,Profile URL
-John Smith,Product Manager,Acme Corp,https://linkedin.com/company/acme,https://linkedin.com/in/johnsmith
-Jane Doe,Software Engineer,TechStart Inc,https://linkedin.com/company/techstart,https://linkedin.com/in/janedoe
-Mike Johnson,VP of Sales,Global Solutions,https://linkedin.com/company/globalsolutions,https://linkedin.com/in/mikejohnson`;
+    const sampleData = `Name,Title,Company,Company URL,Profile URL,Location
+John Smith,Product Manager,Acme Corp,https://linkedin.com/company/acme,https://linkedin.com/in/johnsmith,San Francisco CA
+Jane Doe,Software Engineer,TechStart Inc,https://linkedin.com/company/techstart,https://linkedin.com/in/janedoe,New York NY
+Mike Johnson,VP of Sales,Global Solutions,https://linkedin.com/company/globalsolutions,https://linkedin.com/in/mikejohnson,Austin TX
+Sarah Williams,Marketing Director,Digital Ventures,https://linkedin.com/company/digitalventures,https://linkedin.com/in/sarahwilliams,Seattle WA
+Alex Chen,CTO,Startup Labs,https://linkedin.com/company/startuplabs,https://linkedin.com/in/alexchen,Boston MA`;
 
     const blob = new Blob([sampleData], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
@@ -248,23 +338,70 @@ Mike Johnson,VP of Sales,Global Solutions,https://linkedin.com/company/globalsol
     window.URL.revokeObjectURL(url);
   };
 
-  const filteredFollowers = importedFollowers.filter((follower) => {
-    if (!searchFilter) return true;
-    const search = searchFilter.toLowerCase();
-    return (
-      follower.company_name.toLowerCase().includes(search) ||
-      follower.person_name?.toLowerCase().includes(search) ||
-      follower.title?.toLowerCase().includes(search)
-    );
-  });
+  const isIncomplete = (follower: ImportedFollower) => {
+    return !follower.person_name || !follower.title || !follower.profile_url;
+  };
+
+  const filteredFollowers = useMemo(() => {
+    return importedFollowers.filter((follower) => {
+      if (!searchFilter) return true;
+      const search = searchFilter.toLowerCase();
+      return (
+        follower.company_name.toLowerCase().includes(search) ||
+        follower.person_name?.toLowerCase().includes(search) ||
+        follower.title?.toLowerCase().includes(search)
+      );
+    });
+  }, [importedFollowers, searchFilter]);
+
+  const selectedFollowers = useMemo(() => {
+    return importedFollowers.filter(f => selectedIds.has(f.id));
+  }, [importedFollowers, selectedIds]);
+
+  const exportData = selectedFollowers;
+
+  const toggleFollower = useCallback((id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleAll = useCallback(() => {
+    const currentFiltered = importedFollowers.filter((follower) => {
+      if (!searchFilter) return true;
+      const search = searchFilter.toLowerCase();
+      return (
+        follower.company_name.toLowerCase().includes(search) ||
+        follower.person_name?.toLowerCase().includes(search) ||
+        follower.title?.toLowerCase().includes(search)
+      );
+    });
+    
+    const allCurrentlySelected = currentFiltered.every(f => selectedIds.has(f.id));
+    if (allCurrentlySelected && currentFiltered.length > 0) {
+      const newSet = new Set(selectedIds);
+      currentFiltered.forEach(f => newSet.delete(f.id));
+      setSelectedIds(newSet);
+    } else {
+      const newSet = new Set(selectedIds);
+      currentFiltered.forEach(f => newSet.add(f.id));
+      setSelectedIds(newSet);
+    }
+  }, [importedFollowers, searchFilter, selectedIds]);
 
   const exportToCSV = () => {
     const headers = ["Person Name", "Title", "Company Name", "Company URL", "Profile URL"];
     const csvContent = [
       headers.join(","),
-      ...filteredFollowers.map((f) =>
+      ...exportData.map((f) =>
         [f.person_name || "", f.title || "", f.company_name, f.company_url || "", f.profile_url || ""]
-          .map((field) => `"${field}"`)
+          .map((field) => `"${field.replace(/"/g, '""')}"`)
           .join(",")
       ),
     ].join("\n");
@@ -279,12 +416,12 @@ Mike Johnson,VP of Sales,Global Solutions,https://linkedin.com/company/globalsol
 
     toast({
       title: "Export Complete",
-      description: `Exported ${filteredFollowers.length} followers to CSV`,
+      description: `Exported ${exportData.length} followers to CSV`,
     });
   };
 
   const exportToJSON = () => {
-    const jsonContent = JSON.stringify(filteredFollowers, null, 2);
+    const jsonContent = JSON.stringify(exportData, null, 2);
     const blob = new Blob([jsonContent], { type: "application/json" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -295,19 +432,22 @@ Mike Johnson,VP of Sales,Global Solutions,https://linkedin.com/company/globalsol
 
     toast({
       title: "Export Complete",
-      description: `Exported ${filteredFollowers.length} followers to JSON`,
+      description: `Exported ${exportData.length} followers to JSON`,
     });
   };
 
   const startOver = () => {
     setStep(1);
     setImportedFollowers([]);
+    setSelectedIds(new Set());
     setPastedText("");
     setParseStats(null);
     setSearchFilter("");
+    setWarnings([]);
   };
 
-  const previewFollowers = filteredFollowers.slice(0, 20);
+  const previewFollowers = filteredFollowers.slice(0, 50);
+  const allFilteredSelected = filteredFollowers.length > 0 && filteredFollowers.every(f => selectedIds.has(f.id));
 
   return (
     <div className="space-y-6" data-testid="follower-wizard">
@@ -387,6 +527,13 @@ Mike Johnson,VP of Sales,Global Solutions,https://linkedin.com/company/globalsol
                 </Button>
                 <HelpModal />
               </div>
+
+              <div className="p-4 rounded-md bg-muted/30 border border-border text-sm">
+                <p className="font-medium mb-2">Expected CSV columns:</p>
+                <p className="text-muted-foreground text-xs">
+                  Name, Title, Company, Profile URL, Company URL (and variations like "Full Name", "Job Title", etc.)
+                </p>
+              </div>
             </TabsContent>
 
             <TabsContent value="paste" className="space-y-4" data-testid="content-paste">
@@ -426,8 +573,7 @@ Name | Title | Company"
             <div>
               <h2 className="text-2xl font-semibold" data-testid="step-review-title">Review Your Data</h2>
               <p className="text-muted-foreground">
-                {parseStats && `${parseStats.total} followers imported`}
-                {parseStats && parseStats.duplicatesRemoved > 0 && ` (${parseStats.duplicatesRemoved} duplicates removed)`}
+                Select the followers you want to export
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -435,14 +581,62 @@ Name | Title | Company"
                 <ArrowLeft className="h-4 w-4" />
                 Start Over
               </Button>
-              <Button onClick={() => setStep(3)} className="gap-2" data-testid="button-next-export">
+              <Button 
+                onClick={() => setStep(3)} 
+                className="gap-2" 
+                disabled={selectedIds.size === 0}
+                data-testid="button-next-export"
+              >
                 Continue to Export
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          {/* Statistics */}
+          {parseStats && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="stats-container">
+              <StatCard 
+                icon={Users} 
+                label="Total Followers" 
+                value={parseStats.total} 
+              />
+              <StatCard 
+                icon={Building2} 
+                label="Unique Companies" 
+                value={parseStats.uniqueCompanies} 
+              />
+              <StatCard 
+                icon={CheckCircle} 
+                label="With Profile URL" 
+                value={parseStats.withProfileUrl} 
+              />
+              {parseStats.incompleteProfiles > 0 && (
+                <StatCard 
+                  icon={AlertTriangle} 
+                  label="Incomplete Profiles" 
+                  value={parseStats.incompleteProfiles}
+                  variant="warning"
+                />
+              )}
+            </div>
+          )}
+
+          {/* Warnings */}
+          {warnings.length > 0 && (
+            <div className="p-3 rounded-md bg-yellow-500/10 border border-yellow-500/30 text-sm" data-testid="warnings-container">
+              <div className="flex items-center gap-2 text-yellow-500 font-medium mb-1">
+                <AlertTriangle className="h-4 w-4" />
+                Data Quality Notice
+              </div>
+              {warnings.map((warning, i) => (
+                <p key={i} className="text-muted-foreground">{warning}</p>
+              ))}
+            </div>
+          )}
+
+          {/* Filter and Selection Controls */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -458,11 +652,25 @@ Name | Title | Company"
                 <X className="h-4 w-4" />
               </Button>
             )}
+            <Button 
+              variant="outline" 
+              onClick={toggleAll}
+              className="gap-2"
+              data-testid="button-toggle-all"
+            >
+              {allFilteredSelected ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+              {allFilteredSelected ? "Deselect All" : "Select All"}
+            </Button>
           </div>
 
-          <div className="text-sm text-muted-foreground">
-            Showing {filteredFollowers.length} of {importedFollowers.length} followers
-            {searchFilter && " (filtered)"}
+          <div className="text-sm text-muted-foreground flex items-center justify-between">
+            <span>
+              {selectedIds.size} of {filteredFollowers.length} selected
+              {searchFilter && " (filtered)"}
+            </span>
+            {parseStats && parseStats.duplicatesRemoved > 0 && (
+              <Badge variant="secondary">{parseStats.duplicatesRemoved} duplicates removed</Badge>
+            )}
           </div>
 
           {/* Desktop Table */}
@@ -470,6 +678,13 @@ Name | Title | Company"
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-[50px]">
+                    <Checkbox 
+                      checked={allFilteredSelected}
+                      onCheckedChange={toggleAll}
+                      data-testid="checkbox-header"
+                    />
+                  </TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Title</TableHead>
                   <TableHead>Company</TableHead>
@@ -477,24 +692,51 @@ Name | Title | Company"
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {previewFollowers.map((follower) => (
-                  <TableRow key={follower.id} data-testid={`row-follower-${follower.id}`}>
-                    <TableCell className="font-medium">{follower.person_name || "-"}</TableCell>
-                    <TableCell>{follower.title || "-"}</TableCell>
-                    <TableCell>{follower.company_name}</TableCell>
-                    <TableCell>
-                      {follower.profile_url ? (
-                        <Button variant="ghost" size="icon" asChild>
-                          <a href={follower.profile_url} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink className="h-4 w-4" />
-                          </a>
-                        </Button>
-                      ) : (
-                        "-"
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {previewFollowers.map((follower) => {
+                  const incomplete = isIncomplete(follower);
+                  const selected = selectedIds.has(follower.id);
+                  return (
+                    <TableRow 
+                      key={follower.id} 
+                      className={!selected ? "opacity-50" : ""}
+                      data-testid={`row-follower-${follower.id}`}
+                    >
+                      <TableCell>
+                        <Checkbox 
+                          checked={selected}
+                          onCheckedChange={() => toggleFollower(follower.id)}
+                          data-testid={`checkbox-row-${follower.id}`}
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          {follower.person_name || <span className="text-muted-foreground italic">No name</span>}
+                          {incomplete && (
+                            <Tooltip>
+                              <TooltipTrigger>
+                                <AlertTriangle className="h-3 w-3 text-yellow-500" />
+                              </TooltipTrigger>
+                              <TooltipContent>Incomplete profile</TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>{follower.title || "-"}</TableCell>
+                      <TableCell>{follower.company_name}</TableCell>
+                      <TableCell>
+                        {follower.profile_url ? (
+                          <Button variant="ghost" size="icon" asChild>
+                            <a href={follower.profile_url} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="h-4 w-4" />
+                            </a>
+                          </Button>
+                        ) : (
+                          "-"
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
@@ -502,13 +744,19 @@ Name | Title | Company"
           {/* Mobile Cards */}
           <div className="md:hidden space-y-3" data-testid="cards-review-mobile">
             {previewFollowers.map((follower) => (
-              <ImportedFollowerCard key={follower.id} follower={follower} />
+              <ImportedFollowerCard 
+                key={follower.id} 
+                follower={follower}
+                isSelected={selectedIds.has(follower.id)}
+                onToggle={() => toggleFollower(follower.id)}
+                isIncomplete={isIncomplete(follower)}
+              />
             ))}
           </div>
 
-          {filteredFollowers.length > 20 && (
+          {filteredFollowers.length > 50 && (
             <p className="text-center text-sm text-muted-foreground">
-              Showing first 20 of {filteredFollowers.length} followers. Export to see all.
+              Showing first 50 of {filteredFollowers.length} followers. All selected items will be exported.
             </p>
           )}
         </div>
@@ -521,13 +769,42 @@ Name | Title | Company"
             <div>
               <h2 className="text-2xl font-semibold" data-testid="step-export-title">Export Your Data</h2>
               <p className="text-muted-foreground">
-                {filteredFollowers.length} followers ready to export
+                {exportData.length} followers ready to export
               </p>
             </div>
             <Button variant="outline" onClick={() => setStep(2)} className="gap-2" data-testid="button-back-review">
               <ArrowLeft className="h-4 w-4" />
               Back to Review
             </Button>
+          </div>
+
+          {/* Export Summary */}
+          <div className="p-4 rounded-md border bg-card" data-testid="export-summary">
+            <h3 className="font-semibold mb-3">Export Summary</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+              <div>
+                <p className="text-muted-foreground">Total Selected</p>
+                <p className="text-lg font-semibold">{exportData.length}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Companies</p>
+                <p className="text-lg font-semibold">
+                  {new Set(exportData.map(f => f.company_name.toLowerCase())).size}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">With Profile URL</p>
+                <p className="text-lg font-semibold">
+                  {exportData.filter(f => f.profile_url).length}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Complete Profiles</p>
+                <p className="text-lg font-semibold">
+                  {exportData.filter(f => f.person_name && f.title && f.profile_url).length}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
