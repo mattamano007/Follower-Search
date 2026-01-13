@@ -4,6 +4,10 @@
 A single-page application for importing and analyzing competitor follower lists. Features a 3-step guided wizard (Import → Review → Export) optimized for non-technical users. Uses manual CSV/text import (no LinkedIn authentication or scraping). Design follows Mudita Studios aesthetic with Deep Space Blue background and Electric Violet accents.
 
 ## Features
+- **Authentication**: Sign-in screen with hardcoded credentials (MVP)
+  - Email: gtm@muditastudios.com, Password: Mudita
+  - Session persisted in localStorage
+  - Logout button in top-right corner
 - 3-step wizard flow: Import → Review → Export
 - CSV file upload with drag & drop support
 - Paste text import with intelligent parsing
@@ -22,12 +26,14 @@ A single-page application for importing and analyzing competitor follower lists.
 ## Project Architecture
 
 ### Frontend (`client/src/`)
-- **pages/home.tsx**: Simplified home page with hero section and wizard container
+- **pages/sign-in.tsx**: Authentication page with email/password form
+- **pages/home.tsx**: Main app with hero section, logout button, and wizard
+- **hooks/use-auth.tsx**: AuthProvider and useAuth hook for session management
 - **components/FollowerWizard.tsx**: Main 3-step wizard component
   - Step 1: Import (CSV upload, paste text, sample CSV, help modal)
-  - Step 2: Review (data table, filtering)
-  - Step 3: Export (CSV/JSON download)
-- **App.tsx**: Root component with routing setup
+  - Step 2: Review (data table, filtering, ICP scoring)
+  - Step 3: Export (multiple formats, segmentation)
+- **App.tsx**: Root component with auth routing and route protection
 - Uses shadcn/ui components for consistent UI
 - TanStack Query for data fetching
 
@@ -66,6 +72,11 @@ A single-page application for importing and analyzing competitor follower lists.
 - Responsive: mobile first, md: for desktop
 
 ## Recent Changes
+- January 2026: Authentication
+  - Added sign-in page with hardcoded credentials (MVP)
+  - Session stored in localStorage
+  - Route protection for unauthenticated users
+  - Logout button in home page header
 - January 2026: ICP Lead Scoring & Enhanced Export
   - Added 6 pre-built ICP templates for lead scoring
   - Implemented scoring algorithm (title, company, industry, keywords)

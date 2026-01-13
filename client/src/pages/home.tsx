@@ -1,9 +1,30 @@
 import heroBackground from "@assets/hero-background.png";
 import FollowerWizard from "@/components/FollowerWizard";
+import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useLocation } from "wouter";
 
 export default function Home() {
+  const { logout, userEmail } = useAuth();
+  const [, setLocation] = useLocation();
+
+  const handleLogout = () => {
+    logout();
+    setLocation("/sign-in");
+  };
+
   return (
     <div className="min-h-screen bg-background" data-testid="page-home">
+      {/* Header with logout */}
+      <div className="absolute top-4 right-4 z-10 flex items-center gap-3">
+        <span className="text-sm text-muted-foreground hidden sm:inline">{userEmail}</span>
+        <Button variant="ghost" size="sm" onClick={handleLogout} data-testid="button-logout">
+          <LogOut className="h-4 w-4 mr-1" />
+          <span className="hidden sm:inline">Sign out</span>
+        </Button>
+      </div>
+
       {/* Hero Section */}
       <div className="border-b border-border relative overflow-hidden">
         <div 
