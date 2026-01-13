@@ -1,8 +1,10 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { connectionCredentialsSchema, searchRequestSchema, parseRequestSchema, type Follower } from "@shared/schema";
+import { connectionCredentialsSchema, searchRequestSchema, parseRequestSchema, icpCriteriaSchema, type Follower, type ImportedFollower } from "@shared/schema";
 import { parseCSV, parsePastedText } from "./parseFollowers";
+import { scoreAllLeads, identifyHighIntentLeads, getLeadStats } from "./icp-scorer";
+import { icpTemplates } from "@shared/icp-templates";
 
 // Mock data generator
 function generateMockFollowers(companyName: string): Follower[] {
@@ -131,6 +133,65 @@ export async function registerRoutes(
       success: true, 
       message: "Disconnected from LinkedIn Sales Navigator" 
     });
+  });
+
+  // Get ICP templates
+  app.get("/api/icp-templates", async (_req, res) => {
+    return res.json({ templates: icpTemplates });
+  });
+
+  // Score leads with ICP criteria
+  app.post("/api/score-leads", async (req, res) => {
+    try {
+      const { leads, icpId, customCriteria } = req.body;
+      
+      if (!leads || !Array.isArray(leads)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "leads array is required" 
+        });
+      }
+
+      let criteria;
+      if (customCriteria) {
+        const result = icpCriteriaSchema.safeParse(customCriteria);
+        if (!result.success) {
+          return res.status(400).json({ 
+            success: false, 
+            message: "Invalid custom ICP criteria" 
+          });
+        }
+        criteria = result.data;
+      } else if (icpId) {
+        criteria = icpTemplates.find(t => t.id === icpId);
+        if (!criteria) {
+          return res.status(400).json({ 
+            success: false, 
+            message: `ICP template "${icpId}" not found` 
+          });
+        }
+      } else {
+        return res.status(400).json({ 
+          success: false, 
+          message: "icpId or customCriteria is required" 
+        });
+      }
+
+      let scoredLeads = scoreAllLeads(leads as ImportedFollower[], criteria);
+      scoredLeads = identifyHighIntentLeads(scoredLeads);
+      const stats = getLeadStats(scoredLeads);
+
+      return res.json({
+        success: true,
+        leads: scoredLeads,
+        stats,
+      });
+    } catch (error) {
+      return res.status(500).json({ 
+        success: false, 
+        message: "Failed to score leads" 
+      });
+    }
   });
 
   // Parse followers from CSV or pasted text

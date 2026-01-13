@@ -8,7 +8,7 @@ const HEADER_MAPPINGS: Record<string, string[]> = {
   ],
   title: [
     "title", "job title", "jobtitle", "position", "role", "current title",
-    "job", "occupation", "designation", "function", "headline", "current position",
+    "job", "occupation", "designation", "function", "current position",
     "current role", "professional title"
   ],
   company_name: [
@@ -24,6 +24,20 @@ const HEADER_MAPPINGS: Record<string, string[]> = {
     "profile url", "profileurl", "linkedin url", "linkedinurl", "linkedin", "profile link", "url",
     "profile", "member url", "person url", "contact url", "link", "sales navigator url",
     "public profile url", "linkedin profile"
+  ],
+  location: [
+    "location", "geography", "city", "state", "country", "region", "area", "address",
+    "geo", "place", "locale"
+  ],
+  industry: [
+    "industry", "sector", "vertical", "market", "field", "domain", "business type"
+  ],
+  company_size: [
+    "company size", "companysize", "employees", "company employees", "headcount", "size",
+    "number of employees", "employee count", "org size", "team size"
+  ],
+  headline: [
+    "headline", "tagline", "summary", "bio", "about", "description", "professional headline"
   ],
 };
 
@@ -153,6 +167,10 @@ export function parseCSV(content: string): { followers: ImportedFollower[]; erro
       company_name: row.company_name,
       company_url: row.company_url,
       profile_url: row.profile_url,
+      location: row.location,
+      industry: row.industry,
+      company_size: row.company_size,
+      headline: row.headline,
       source: "salesnav_export_csv",
       import_timestamp: timestamp,
     });
@@ -294,6 +312,10 @@ function parseDelimitedText(lines: string[], delimiter: string): { followers: Im
       company_name: row.company_name,
       company_url: row.company_url,
       profile_url: row.profile_url,
+      location: row.location,
+      industry: row.industry,
+      company_size: row.company_size,
+      headline: row.headline,
       source: "pasted_text",
       import_timestamp: timestamp,
     });

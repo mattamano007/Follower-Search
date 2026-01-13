@@ -65,11 +65,42 @@ export const importedFollowerSchema = z.object({
   company_name: z.string(),
   company_url: z.string().optional(),
   profile_url: z.string().optional(),
+  company_size: z.string().optional(),
+  industry: z.string().optional(),
+  location: z.string().optional(),
+  headline: z.string().optional(),
   source: z.enum(["salesnav_export_csv", "pasted_text"]),
   import_timestamp: z.string(),
+  competitor: z.string().optional(),
+  competitors: z.array(z.string()).optional(),
+  icpScore: z.number().optional(),
+  icpTier: z.enum(["hot", "warm", "cold"]).optional(),
+  email: z.string().optional(),
+  emailScore: z.number().optional(),
+  enrichmentStatus: z.enum(["pending", "found", "not_found", "catch_all"]).optional(),
+  isHighIntent: z.boolean().optional(),
 });
 
 export type ImportedFollower = z.infer<typeof importedFollowerSchema>;
+
+// ICP (Ideal Customer Profile) schema
+export const icpCriteriaSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  targetTitles: z.array(z.string()),
+  titleWeight: z.number(),
+  companySizes: z.array(z.string()),
+  companySizeWeight: z.number(),
+  industries: z.array(z.string()),
+  industryWeight: z.number(),
+  locations: z.array(z.string()).optional(),
+  locationWeight: z.number().optional(),
+  keywords: z.array(z.string()).optional(),
+  keywordWeight: z.number().optional(),
+});
+
+export type ICPCriteria = z.infer<typeof icpCriteriaSchema>;
 
 export const parseRequestSchema = z.object({
   content: z.string().min(1, "Content is required"),
