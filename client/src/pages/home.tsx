@@ -403,20 +403,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* Mock Mode Banner */}
-        {!isConnected && !showSettings && (
-          <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/5 border border-primary/20" data-testid="banner-mock-mode">
-            <AlertCircle className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" data-testid="icon-mock-mode" />
-            <div className="space-y-1" data-testid="container-mock-mode-text">
-              <p className="text-sm font-medium" data-testid="text-mock-title">Currently using mock data</p>
-              <p className="text-sm text-muted-foreground" data-testid="text-mock-description">
-                Connect your LinkedIn Sales Navigator account to access real follower data.
-                Click the settings icon to configure your connection.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Search & Filters */}
         <div className="space-y-4" data-testid="card-search">
           {/* Search Bar */}
