@@ -72,6 +72,11 @@ A single-page application for importing and analyzing competitor follower lists.
 - Responsive: mobile first, md: for desktop
 
 ## Recent Changes
+- January 2026: LinkedIn OAuth Integration
+  - Added LinkedIn sign-in option above wizard steps
+  - OAuth 2.0 flow with PKCE state protection
+  - Shows connected user profile when authenticated
+  - Secure cookie-session management
 - January 2026: Authentication
   - Added sign-in page with hardcoded credentials (MVP)
   - Session stored in localStorage

@@ -30,10 +30,15 @@ declare module "http" {
   }
 }
 
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret && process.env.NODE_ENV === "production") {
+  throw new Error("SESSION_SECRET environment variable is required in production");
+}
+
 app.use(
   session({
     name: "sid",
-    keys: [process.env.SESSION_SECRET || "fallback-dev-secret-change-in-production"],
+    keys: [sessionSecret || "dev-only-secret-not-for-production"],
     maxAge: 24 * 60 * 60 * 1000,
     secure: process.env.NODE_ENV === "production",
     httpOnly: true,
