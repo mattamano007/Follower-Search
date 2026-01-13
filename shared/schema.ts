@@ -56,3 +56,34 @@ export const connectionCredentialsSchema = z.object({
 });
 
 export type ConnectionCredentials = z.infer<typeof connectionCredentialsSchema>;
+
+// Imported Follower schema for CSV/paste imports
+export const importedFollowerSchema = z.object({
+  id: z.string(),
+  person_name: z.string().optional(),
+  title: z.string().optional(),
+  company_name: z.string(),
+  company_url: z.string().optional(),
+  profile_url: z.string().optional(),
+  source: z.enum(["salesnav_export_csv", "pasted_text"]),
+  import_timestamp: z.string(),
+});
+
+export type ImportedFollower = z.infer<typeof importedFollowerSchema>;
+
+export const parseRequestSchema = z.object({
+  content: z.string().min(1, "Content is required"),
+  source: z.enum(["salesnav_export_csv", "pasted_text"]),
+});
+
+export type ParseRequest = z.infer<typeof parseRequestSchema>;
+
+export const parseResponseSchema = z.object({
+  success: z.boolean(),
+  followers: z.array(importedFollowerSchema),
+  total: z.number(),
+  duplicatesRemoved: z.number(),
+  errors: z.array(z.string()).optional(),
+});
+
+export type ParseResponse = z.infer<typeof parseResponseSchema>;
