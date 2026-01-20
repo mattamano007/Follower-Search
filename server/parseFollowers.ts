@@ -225,7 +225,30 @@ export function parsePastedText(content: string): { followers: ImportedFollower[
     return parseDelimitedText(lines, delimiter);
   }
   
+  // Check if it looks like CSV (comma-separated with recognizable headers)
+  if (looksLikeCSVWithHeaders(lines[0])) {
+    return parseCSV(content);
+  }
+  
   return parseUnstructuredText(lines);
+}
+
+function looksLikeCSVWithHeaders(firstLine: string): boolean {
+  const commaCount = (firstLine.match(/,/g) || []).length;
+  if (commaCount < 2) return false;
+  
+  // Check if commas separate words that look like headers
+  const parts = firstLine.split(",").map(p => p.trim().toLowerCase());
+  let headerMatches = 0;
+  
+  for (const part of parts) {
+    if (matchHeader(part)) {
+      headerMatches++;
+    }
+  }
+  
+  // If at least 2 parts match known headers, treat as CSV
+  return headerMatches >= 2;
 }
 
 function detectDelimiter(line: string): string | null {
