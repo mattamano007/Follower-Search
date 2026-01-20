@@ -92,6 +92,8 @@ export default function CompetitorScraper() {
       clearInterval(pollingInterval);
     }
     
+    let hasAutoSelected = false;
+    
     const interval = setInterval(async () => {
       try {
         const res = await fetch(`/api/scrape/${jobId}`);
@@ -100,8 +102,9 @@ export default function CompetitorScraper() {
         if (data.success && data.job) {
           setCurrentJob(data.job);
           
-          // Auto-select all followers when scraping completes
-          if (data.job.status === "completed" && data.job.followers.length > 0) {
+          // Auto-select all followers when scraping completes (only once)
+          if (data.job.status === "completed" && data.job.followers.length > 0 && !hasAutoSelected) {
+            hasAutoSelected = true;
             setSelectedFollowers(new Set(data.job.followers.map((f: ScrapedFollower) => f.id)));
           }
           

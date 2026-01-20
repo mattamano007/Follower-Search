@@ -2,9 +2,13 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { parseRequestSchema, startScrapeRequestSchema, enrichRequestSchema, type ScrapedFollower, type ScrapeJob } from "@shared/schema";
 import { parseCSV, parsePastedText } from "./parseFollowers";
+import { scrapeCompanyFollowers } from "./linkedin-scraper";
 
 // In-memory storage for scrape jobs
 const scrapeJobs = new Map<string, ScrapeJob>();
+
+// Feature flag for real scraping vs mock data
+const USE_REAL_SCRAPING = process.env.USE_REAL_SCRAPING === "true";
 
 function generateId(): string {
   return `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
@@ -33,6 +37,14 @@ export async function registerRoutes(
 
       const { competitorUrl } = result.data;
       
+      // Validate LinkedIn URL format
+      if (!competitorUrl.includes("linkedin.com/company/")) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid LinkedIn company URL (e.g., https://linkedin.com/company/acme)"
+        });
+      }
+      
       // Extract company name from URL
       const urlMatch = competitorUrl.match(/linkedin\.com\/company\/([^\/\?]+)/);
       const competitorName = urlMatch ? urlMatch[1].replace(/-/g, ' ') : 'Unknown Company';
@@ -56,8 +68,12 @@ export async function registerRoutes(
       
       scrapeJobs.set(jobId, job);
       
-      // Start scraping in background (simulated for now)
-      startScrapeProcess(jobId);
+      // Start scraping in background
+      if (USE_REAL_SCRAPING) {
+        startRealScrapeProcess(jobId, competitorUrl);
+      } else {
+        startMockScrapeProcess(jobId, competitorName);
+      }
       
       return res.json({ 
         success: true, 
@@ -201,8 +217,32 @@ export async function registerRoutes(
   return httpServer;
 }
 
-// Simulated scrape process - will be replaced with Playwright
-async function startScrapeProcess(jobId: string) {
+// Real LinkedIn scraping with Playwright
+async function startRealScrapeProcess(jobId: string, competitorUrl: string) {
+  const job = scrapeJobs.get(jobId);
+  if (!job) return;
+
+  try {
+    await scrapeCompanyFollowers(competitorUrl, (progress) => {
+      job.status = progress.status;
+      job.progress = progress.progress;
+      job.totalFollowers = progress.totalFollowers;
+      job.scrapedCount = progress.scrapedCount;
+      job.followers = progress.followers;
+      job.error = progress.error;
+      job.updatedAt = new Date().toISOString();
+      scrapeJobs.set(jobId, job);
+    });
+  } catch (error: any) {
+    job.status = "failed";
+    job.error = error.message || "Scraping failed";
+    job.updatedAt = new Date().toISOString();
+    scrapeJobs.set(jobId, job);
+  }
+}
+
+// Mock scrape process for testing/demo
+async function startMockScrapeProcess(jobId: string, competitorName: string) {
   const job = scrapeJobs.get(jobId);
   if (!job) return;
 
@@ -211,15 +251,13 @@ async function startScrapeProcess(jobId: string) {
   job.updatedAt = new Date().toISOString();
   scrapeJobs.set(jobId, job);
 
-  // Simulate scraping with mock data for now
-  // In production, this would use Playwright to scrape LinkedIn
-  const mockFollowers: ScrapedFollower[] = generateMockFollowers(job.competitorName || "Unknown");
-  
-  // Simulate progress
+  // Generate mock followers
+  const mockFollowers: ScrapedFollower[] = generateMockFollowers(competitorName);
   job.totalFollowers = mockFollowers.length;
   
+  // Simulate progress
   for (let i = 0; i < mockFollowers.length; i++) {
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise(resolve => setTimeout(resolve, 150));
     job.followers.push(mockFollowers[i]);
     job.scrapedCount = i + 1;
     job.progress = Math.round(((i + 1) / mockFollowers.length) * 100);
@@ -241,12 +279,13 @@ async function enrichFollowers(jobId: string, followerIds: string[], apiKey: str
   
   for (const follower of followersToEnrich) {
     try {
-      // Call Apollo API
+      // Call Apollo API for people match
       const response = await fetch('https://api.apollo.io/api/v1/people/match', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Api-Key': apiKey,
+          'Cache-Control': 'no-cache',
         },
         body: JSON.stringify({
           first_name: follower.firstName,
@@ -268,9 +307,12 @@ async function enrichFollowers(jobId: string, followerIds: string[], apiKey: str
           follower.enrichmentStatus = "not_found";
         }
       } else {
+        const errorText = await response.text();
+        console.error("Apollo API error:", response.status, errorText);
         follower.enrichmentStatus = "error";
       }
     } catch (error) {
+      console.error("Enrichment error:", error);
       follower.enrichmentStatus = "error";
     }
     
@@ -278,6 +320,9 @@ async function enrichFollowers(jobId: string, followerIds: string[], apiKey: str
     job.enrichedCount++;
     job.updatedAt = new Date().toISOString();
     scrapeJobs.set(jobId, job);
+
+    // Small delay between API calls to respect rate limits
+    await new Promise(resolve => setTimeout(resolve, 200));
   }
 
   job.status = "completed";
@@ -289,25 +334,18 @@ async function enrichFollowers(jobId: string, followerIds: string[], apiKey: str
 function generateMockFollowers(companyName: string): ScrapedFollower[] {
   const titles = [
     "CEO", "CFO", "CTO", "VP Sales", "VP Finance", "Director of Finance",
-    "Head of Marketing", "Senior Accountant", "Financial Analyst",
-    "Product Manager", "Operations Manager"
+    "Head of Marketing", "Senior Engineer", "Product Manager", "Operations Manager"
   ];
   
   const companies = [
-    "Tech Startup Inc", "Finance Corp", "Marketing Agency", "Consulting Group",
-    "Software Solutions", "Digital Ventures"
+    "Tech Innovators", "Growth Partners", "Digital Solutions", "Cloud Systems",
+    "Analytics Pro", "Data Insights"
   ];
   
-  const firstNames = [
-    "James", "Mary", "John", "Patricia", "Robert", "Jennifer", "Michael", "Linda",
-    "William", "Elizabeth", "David", "Barbara"
-  ];
-  
-  const lastNames = [
-    "Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis"
-  ];
+  const firstNames = ["James", "Emma", "Michael", "Sarah", "David", "Lisa", "Robert", "Jennifer", "William", "Amanda"];
+  const lastNames = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Miller", "Davis", "Wilson", "Anderson", "Taylor"];
 
-  return Array.from({ length: 15 }, (_, i) => {
+  return Array.from({ length: 12 }, (_, i) => {
     const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
     const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
     const company = companies[Math.floor(Math.random() * companies.length)];
