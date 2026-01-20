@@ -1,8 +1,11 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { parseRequestSchema, startScrapeRequestSchema, enrichRequestSchema, type ScrapedFollower, type ScrapeJob } from "@shared/schema";
+import { parseRequestSchema, startScrapeRequestSchema, enrichRequestSchema, insertUserSchema, type ScrapedFollower, type ScrapeJob } from "@shared/schema";
 import { parseCSV, parsePastedText } from "./parseFollowers";
 import { scrapeCompanyFollowers } from "./linkedin-scraper";
+import { storage } from "./storage";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
 
 // In-memory storage for scrape jobs
 const scrapeJobs = new Map<string, ScrapeJob>();
@@ -18,10 +21,89 @@ function generateFollowerId(): string {
   return `follower_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 }
 
+// Auth request schemas
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+const registerSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Login endpoint
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const result = loginSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ success: false, message: "Invalid email or password format" });
+      }
+
+      const { email, password } = result.data;
+      const user = await storage.getUserByUsername(email);
+      
+      if (!user) {
+        return res.status(401).json({ success: false, message: "Invalid email or password" });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ success: false, message: "Invalid email or password" });
+      }
+
+      return res.json({ 
+        success: true, 
+        user: { id: user.id, email: user.username }
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      return res.status(500).json({ success: false, message: "Login failed" });
+    }
+  });
+
+  // Register endpoint
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const result = registerSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ 
+          success: false, 
+          message: result.error.errors[0]?.message || "Invalid registration data" 
+        });
+      }
+
+      const { email, password } = result.data;
+      
+      // Check if user already exists
+      const existingUser = await storage.getUserByUsername(email);
+      if (existingUser) {
+        return res.status(400).json({ success: false, message: "Account already exists with this email" });
+      }
+
+      // Hash password and create user
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({ username: email, password: hashedPassword });
+
+      return res.json({ 
+        success: true, 
+        user: { id: user.id, email: user.username }
+      });
+    } catch (error) {
+      console.error("Registration error:", error);
+      return res.status(500).json({ success: false, message: "Registration failed" });
+    }
+  });
+
+  // Get current user (check session)
+  app.get("/api/auth/me", async (req, res) => {
+    // For now, return null since we're using client-side session
+    return res.json({ user: null });
+  });
   // Start a new scrape job
   app.post("/api/scrape", async (req, res) => {
     try {
