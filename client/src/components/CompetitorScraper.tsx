@@ -19,7 +19,8 @@ import {
   XCircle,
   Clock,
   ArrowRight,
-  Sparkles
+  Sparkles,
+  AlertCircle
 } from "lucide-react";
 
 type JobStatus = "idle" | "scraping" | "enriching" | "completed" | "failed";
@@ -297,6 +298,16 @@ export default function CompetitorScraper() {
       {/* Results Section */}
       {currentJob && currentJob.status === "completed" && currentJob.followers.length > 0 && (
         <div className="space-y-4" data-testid="section-results">
+          {/* Demo Mode Banner */}
+          {currentJob.mode === "demo" && (
+            <div className="flex items-center gap-2 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-800 dark:text-amber-200" data-testid="banner-demo-mode">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>
+                <strong>Demo Mode:</strong> Showing sample data. Real LinkedIn scraping requires authentication setup.
+              </span>
+            </div>
+          )}
+          
           {/* Stats Row */}
           <div className="grid grid-cols-3 gap-4">
             <Card className="p-4 text-center">

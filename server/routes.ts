@@ -64,6 +64,7 @@ export async function registerRoutes(
         followers: [],
         createdAt: now,
         updatedAt: now,
+        mode: USE_REAL_SCRAPING ? "real" : "demo",
       };
       
       scrapeJobs.set(jobId, job);

@@ -63,6 +63,10 @@ export const scrapedFollowerSchema = z.object({
 
 export type ScrapedFollower = z.infer<typeof scrapedFollowerSchema>;
 
+// Scrape Mode
+export const scrapeModeEnum = z.enum(["demo", "real"]);
+export type ScrapeMode = z.infer<typeof scrapeModeEnum>;
+
 // Scrape Job - tracks the overall scraping operation
 export const scrapeJobSchema = z.object({
   id: z.string(),
@@ -77,6 +81,7 @@ export const scrapeJobSchema = z.object({
   error: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  mode: scrapeModeEnum.optional(),
 });
 
 export type ScrapeJob = z.infer<typeof scrapeJobSchema>;
