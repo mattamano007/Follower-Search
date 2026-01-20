@@ -56,6 +56,12 @@ export async function registerRoutes(
         return res.status(401).json({ success: false, message: "Invalid email or password" });
       }
 
+      // Set server-side session
+      if (req.session) {
+        req.session.userId = user.id;
+        req.session.userEmail = user.username;
+      }
+
       return res.json({ 
         success: true, 
         user: { id: user.id, email: user.username }
@@ -89,6 +95,12 @@ export async function registerRoutes(
       const hashedPassword = await bcrypt.hash(password, 10);
       const user = await storage.createUser({ username: email, password: hashedPassword });
 
+      // Set server-side session
+      if (req.session) {
+        req.session.userId = user.id;
+        req.session.userEmail = user.username;
+      }
+
       return res.json({ 
         success: true, 
         user: { id: user.id, email: user.username }
@@ -101,8 +113,18 @@ export async function registerRoutes(
 
   // Get current user (check session)
   app.get("/api/auth/me", async (req, res) => {
-    // For now, return null since we're using client-side session
+    if (req.session?.userId) {
+      return res.json({ 
+        user: { id: req.session.userId, email: req.session.userEmail }
+      });
+    }
     return res.json({ user: null });
+  });
+
+  // Logout endpoint
+  app.post("/api/auth/logout", (req, res) => {
+    req.session = null;
+    return res.json({ success: true });
   });
   // Start a new scrape job
   app.post("/api/scrape", async (req, res) => {

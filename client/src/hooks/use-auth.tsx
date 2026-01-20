@@ -1,10 +1,12 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { apiRequest } from "@/lib/queryClient";
 
 interface AuthContextType {
   isAuthenticated: boolean;
   userEmail: string | null;
   login: (email: string) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
+  isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -17,18 +19,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check localStorage for existing session
-    const stored = localStorage.getItem(AUTH_KEY);
-    if (stored) {
-      try {
-        const data = JSON.parse(stored);
-        setIsAuthenticated(true);
-        setUserEmail(data.email);
-      } catch {
-        localStorage.removeItem(AUTH_KEY);
+    // Check both localStorage and server session
+    const checkAuth = async () => {
+      // First check localStorage for quick loading
+      const stored = localStorage.getItem(AUTH_KEY);
+      if (stored) {
+        try {
+          const data = JSON.parse(stored);
+          setIsAuthenticated(true);
+          setUserEmail(data.email);
+        } catch {
+          localStorage.removeItem(AUTH_KEY);
+        }
       }
-    }
-    setIsLoading(false);
+      
+      // Then verify with server
+      try {
+        const res = await fetch("/api/auth/me");
+        const data = await res.json();
+        if (data.user) {
+          setIsAuthenticated(true);
+          setUserEmail(data.user.email);
+          localStorage.setItem(AUTH_KEY, JSON.stringify({ email: data.user.email, timestamp: Date.now() }));
+        } else if (!stored) {
+          // Only clear if no localStorage either
+          setIsAuthenticated(false);
+          setUserEmail(null);
+        }
+      } catch {
+        // Server check failed, rely on localStorage
+      }
+      
+      setIsLoading(false);
+    };
+    
+    checkAuth();
   }, []);
 
   const login = (email: string) => {
@@ -37,7 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserEmail(email);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await apiRequest("POST", "/api/auth/logout", {});
+    } catch {
+      // Logout even if server call fails
+    }
     localStorage.removeItem(AUTH_KEY);
     setIsAuthenticated(false);
     setUserEmail(null);
@@ -52,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, userEmail, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, userEmail, login, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );
