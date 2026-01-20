@@ -17,7 +17,103 @@ export const insertUserSchema = createInsertSchema(users).pick({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
-// Follower schema for the Sales Navigator tool
+// Scrape Job Status
+export const scrapeStatusEnum = z.enum([
+  "pending",
+  "authenticating", 
+  "scraping",
+  "enriching",
+  "completed",
+  "failed"
+]);
+
+export type ScrapeStatus = z.infer<typeof scrapeStatusEnum>;
+
+// Enrichment Status
+export const enrichmentStatusEnum = z.enum([
+  "pending",
+  "enriching",
+  "found",
+  "not_found",
+  "error"
+]);
+
+export type EnrichmentStatus = z.infer<typeof enrichmentStatusEnum>;
+
+// Scraped Follower - what we get from LinkedIn
+export const scrapedFollowerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  title: z.string().optional(),
+  company: z.string().optional(),
+  companyDomain: z.string().optional(),
+  profileUrl: z.string(),
+  imageUrl: z.string().optional(),
+  location: z.string().optional(),
+  connectionDegree: z.string().optional(),
+  // Enrichment fields
+  email: z.string().optional(),
+  emailConfidence: z.number().optional(),
+  phone: z.string().optional(),
+  enrichmentStatus: enrichmentStatusEnum.default("pending"),
+  enrichedAt: z.string().optional(),
+});
+
+export type ScrapedFollower = z.infer<typeof scrapedFollowerSchema>;
+
+// Scrape Job - tracks the overall scraping operation
+export const scrapeJobSchema = z.object({
+  id: z.string(),
+  competitorUrl: z.string(),
+  competitorName: z.string().optional(),
+  status: scrapeStatusEnum,
+  progress: z.number().default(0),
+  totalFollowers: z.number().default(0),
+  scrapedCount: z.number().default(0),
+  enrichedCount: z.number().default(0),
+  followers: z.array(scrapedFollowerSchema).default([]),
+  error: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type ScrapeJob = z.infer<typeof scrapeJobSchema>;
+
+// Request to start a scrape
+export const startScrapeRequestSchema = z.object({
+  competitorUrl: z.string().url("Please enter a valid LinkedIn URL"),
+});
+
+export type StartScrapeRequest = z.infer<typeof startScrapeRequestSchema>;
+
+// Request to enrich followers
+export const enrichRequestSchema = z.object({
+  jobId: z.string(),
+  followerIds: z.array(z.string()).optional(), // If not provided, enrich all
+});
+
+export type EnrichRequest = z.infer<typeof enrichRequestSchema>;
+
+// Apollo Enrichment Response (simplified)
+export const apolloPersonSchema = z.object({
+  id: z.string().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  name: z.string().optional(),
+  email: z.string().optional(),
+  email_status: z.string().optional(),
+  organization_name: z.string().optional(),
+  title: z.string().optional(),
+  phone_numbers: z.array(z.object({
+    raw_number: z.string().optional(),
+  })).optional(),
+});
+
+export type ApolloPerson = z.infer<typeof apolloPersonSchema>;
+
+// Legacy schemas for backwards compatibility
 export const followerSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -33,31 +129,6 @@ export const followerSchema = z.object({
 
 export type Follower = z.infer<typeof followerSchema>;
 
-export const followerFiltersSchema = z.object({
-  title: z.string().optional(),
-  location: z.string().optional(),
-  connectionDegree: z.enum(["all", "1st", "2nd", "3rd"]).optional(),
-  industry: z.string().optional(),
-});
-
-export type FollowerFilters = z.infer<typeof followerFiltersSchema>;
-
-export const searchRequestSchema = z.object({
-  companyName: z.string().min(1, "Company name is required"),
-  filters: followerFiltersSchema.optional(),
-});
-
-export type SearchRequest = z.infer<typeof searchRequestSchema>;
-
-export const connectionCredentialsSchema = z.object({
-  apiKey: z.string().min(1, "API key is required"),
-  clientId: z.string().optional(),
-  clientSecret: z.string().optional(),
-});
-
-export type ConnectionCredentials = z.infer<typeof connectionCredentialsSchema>;
-
-// Imported Follower schema for CSV/paste imports
 export const importedFollowerSchema = z.object({
   id: z.string(),
   person_name: z.string().optional(),
@@ -69,38 +140,14 @@ export const importedFollowerSchema = z.object({
   industry: z.string().optional(),
   location: z.string().optional(),
   headline: z.string().optional(),
-  source: z.enum(["salesnav_export_csv", "pasted_text"]),
+  source: z.enum(["salesnav_export_csv", "pasted_text", "linkedin_scrape"]),
   import_timestamp: z.string(),
-  competitor: z.string().optional(),
-  competitors: z.array(z.string()).optional(),
-  icpScore: z.number().optional(),
-  icpTier: z.enum(["hot", "warm", "cold"]).optional(),
   email: z.string().optional(),
   emailScore: z.number().optional(),
-  enrichmentStatus: z.enum(["pending", "found", "not_found", "catch_all"]).optional(),
-  isHighIntent: z.boolean().optional(),
+  enrichmentStatus: enrichmentStatusEnum.optional(),
 });
 
 export type ImportedFollower = z.infer<typeof importedFollowerSchema>;
-
-// ICP (Ideal Customer Profile) schema
-export const icpCriteriaSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().optional(),
-  targetTitles: z.array(z.string()),
-  titleWeight: z.number(),
-  companySizes: z.array(z.string()),
-  companySizeWeight: z.number(),
-  industries: z.array(z.string()),
-  industryWeight: z.number(),
-  locations: z.array(z.string()).optional(),
-  locationWeight: z.number().optional(),
-  keywords: z.array(z.string()).optional(),
-  keywordWeight: z.number().optional(),
-});
-
-export type ICPCriteria = z.infer<typeof icpCriteriaSchema>;
 
 export const parseRequestSchema = z.object({
   content: z.string().min(1, "Content is required"),
